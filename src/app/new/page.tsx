@@ -31,7 +31,7 @@ export default async function NewCourse() {
         </div>
       }
     >
-      <Drafting depths={DEPTHS} sources={sources} weeklyHours={getSettings().weeklyHours} hasKey={!!apiKey()} />
+      <Drafting depths={DEPTHS} sources={sources} weeklyHours={getSettings().weeklyHours} hasKey={!!apiKey()} booksRepo={process.env.SOURCES_REPO || process.env.VAULT_REPO || ""} />
     </Room>
   );
 }

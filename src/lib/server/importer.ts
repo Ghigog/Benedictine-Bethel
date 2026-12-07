@@ -63,15 +63,39 @@ export function importFolder(dir: string): ImportResult {
   return finish(files);
 }
 
-export async function importGithub(repo: string, branch = "main", token?: string): Promise<ImportResult> {
-  const clean = repo.replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+export async function importGithub(repo: string, branch = "", token?: string): Promise<ImportResult> {
+  const clean = repo.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(clean)) throw new Error("Use the form owner/repository.");
-  const url = `https://api.github.com/repos/${clean}/zipball/${encodeURIComponent(branch)}`;
-  const res = await fetch(url, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "study-app", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    redirect: "follow",
-  });
-  if (!res.ok) throw new Error(res.status === 404 ? "Repository not found. If it's private, add a GitHub token." : `GitHub answered ${res.status}.`);
+  const tok = token?.trim();
+  const headers: Record<string, string> = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "benedictine-bethel" };
+  if (tok) headers.Authorization = `Bearer ${tok}`;
+  const gh = (p: string) => fetch(`https://api.github.com${p}`, { headers, redirect: "follow" });
+
+  // Check each step so the message says exactly what went wrong.
+  if (tok) {
+    const me = await gh("/user");
+    if (me.status === 401) throw new Error("GitHub didn't accept the token. It may be mistyped, expired or revoked. Create a new one and paste it again.");
+  }
+  const info = await gh(`/repos/${clean}`);
+  if (info.status === 403 && info.headers.get("x-ratelimit-remaining") === "0")
+    throw new Error(tok ? "GitHub's rate limit is used up for now. Try again in an hour." : "GitHub's limit for requests without a token is used up. Add a token, or try again in an hour.");
+  if (info.status === 404 || info.status === 403) {
+    if (!tok) throw new Error(`GitHub can't find ${clean}. If it's private, add a token with read access to it.`);
+    throw new Error(
+      `The token works, but it can't see ${clean}. In the token's settings, set Resource owner to ${clean.split("/")[0]}, choose "Only select repositories" and add ${clean.split("/")[1]}, and give Repository permissions > Contents: Read-only. Also check the spelling of the repository name.`,
+    );
+  }
+  if (!info.ok) throw new Error(`GitHub answered ${info.status} when looking up ${clean}. Try again in a minute.`);
+  const meta = (await info.json()) as { default_branch?: string };
+  const ref = branch.trim() || meta.default_branch || "main";
+
+  const br = await gh(`/repos/${clean}/branches/${encodeURIComponent(ref)}`);
+  if (br.status === 404) throw new Error(`${clean} has no branch called "${ref}". Its main branch is "${meta.default_branch}". Leave the branch box empty to use it.`);
+
+  const res = await gh(`/repos/${clean}/zipball/${encodeURIComponent(ref)}`);
+  if (res.status === 404 || res.status === 403)
+    throw new Error(`The token can see ${clean} but can't download its files. Give it Repository permissions > Contents: Read-only.`);
+  if (!res.ok) throw new Error(`GitHub answered ${res.status} when downloading ${clean}. Try again in a minute.`);
   return importZip(Buffer.from(await res.arrayBuffer()));
 }
 

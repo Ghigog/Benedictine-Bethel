@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const m = String(repo || "").trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").match(/^[\w.-]+\/[\w.-]+$/);
   if (!m) return fail("Use the form owner/repository.");
   return guard(async () => {
-    const r = await importGithub(m[0], String(branch || "main").trim() || "main", token ? String(token).trim() : undefined);
+    const r = await importGithub(m[0], String(branch || "").trim(), token ? String(token).trim() : undefined);
     invalidateAssets();
     return r;
   });

@@ -155,7 +155,7 @@ export function NameField({ value }: { value: string }) {
 export function ImportPanel({ defaultRepo, onDone }: { defaultRepo?: string; onDone?: (r: { files: number; courses: string[]; credited: number }) => void }) {
   const router = useRouter();
   const [repo, setRepo] = useState(defaultRepo || "");
-  const [branch, setBranch] = useState("main");
+  const [branch, setBranch] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -183,7 +183,7 @@ export function ImportPanel({ defaultRepo, onDone }: { defaultRepo?: string; onD
         <span className="lbl">From GitHub (owner/repository)</span>
         <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
         <div className="row2">
-          <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch" aria-label="Branch" />
+          <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch (default)" aria-label="Branch, leave empty for the default branch" />
           <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
         </div>
         <button className="btn" disabled={busy || !repo.trim()} onClick={() => run({ repo, branch, token: token || undefined })}>{busy ? "Importing…" : "Import from GitHub"}</button>

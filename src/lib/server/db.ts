@@ -1,0 +1,48 @@
+import Database from "better-sqlite3";
+import path from "node:path";
+import { dataDir } from "./paths";
+
+let db: Database.Database | null = null;
+
+const MIGRATIONS = [
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS events (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     ts TEXT NOT NULL,
+     type TEXT NOT NULL,
+     course TEXT,
+     lesson TEXT,
+     xp INTEGER NOT NULL DEFAULT 0,
+     meta TEXT
+   );
+   CREATE INDEX IF NOT EXISTS events_lesson ON events(lesson);
+   CREATE TABLE IF NOT EXISTS viva_sessions (
+     id TEXT PRIMARY KEY,
+     lesson TEXT NOT NULL,
+     state TEXT NOT NULL,
+     status TEXT NOT NULL,
+     created TEXT NOT NULL,
+     updated TEXT NOT NULL
+   );
+   CREATE TABLE IF NOT EXISTS read_progress (lesson TEXT PRIMARY KEY, pct REAL NOT NULL, updated TEXT NOT NULL);`,
+];
+
+export function getDb(): Database.Database {
+  if (db) return db;
+  db = new Database(path.join(dataDir(), "app.db"));
+  db.pragma("journal_mode = WAL");
+  db.exec(`CREATE TABLE IF NOT EXISTS _migrations (n INTEGER PRIMARY KEY)`);
+  const done = new Set((db.prepare(`SELECT n FROM _migrations`).all() as { n: number }[]).map((r) => r.n));
+  MIGRATIONS.forEach((sql, i) => {
+    if (done.has(i)) return;
+    db!.exec(sql);
+    db!.prepare(`INSERT INTO _migrations (n) VALUES (?)`).run(i);
+  });
+  return db;
+}
+
+/** Close and forget the connection (used by tests that swap DATA_DIR). */
+export function resetDb() {
+  db?.close();
+  db = null;
+}

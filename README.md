@@ -1,3 +1,56 @@
 # Benedictine Bethel
 
-A study app for a self-directed university.
+A study app for a self-directed university. Your courses live in a plain Markdown vault (the Obsidian kind); Benedictine Bethel imports that vault, runs the whole cycle of lesson, exercise and Viva Voce with Claude, and exports it back as Markdown whenever you like.
+
+The vault is a separate source of files, not part of this repository. Import it from GitHub (for example `Ghigog/Dylan-Growcoot-University`), from a zip, or from a local folder. The app works on its own copy under `DATA_DIR`.
+
+## What's in it
+
+Seven campus rooms, each with a resident:
+
+| Room | Resident | What it does |
+|---|---|---|
+| Porter's Desk (`/`) | Ding the bell | Today's letter, study stamps, XP, the Return bonus |
+| Library (`/library`) | Wormsley the bookworm | Course shelf, modules, lessons, unlock the next module |
+| Reading Room (`/lesson/...`) | | Lesson, exercises, write a new exercise, mark progress |
+| Examination Hall (`/viva/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict |
+| Observatory (`/week`) | Tick the clock | The plan, study days and hours, write deadlines into lessons |
+| Archive (`/archive`) | Drawers | Sources per course (PDF, Markdown, notes), export |
+| Study (`/study`) | Sprout | Rank, streak plant, seal cabinet, stats |
+| Drafting Table (`/new`) | Compass | Draft a new course from a subject and your sources |
+
+The vault's prompt pipeline (`02_Prompts`) lives in `prompts/` as app-ready versions (ARCHITECTUS, PROTOCOLUS, EXERCITIUM, VIVA VOCE, plus the shared tutor voice). HORARIUM is replaced by a deterministic scheduler that always plans from today, so nothing is ever overdue.
+
+Everything Claude writes goes into the vault in the same shape as the existing notes, so an export opens cleanly in Obsidian.
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env.local              # optional: APP_PASSWORD, ANTHROPIC_API_KEY, VAULT_REPO
+npm run import-vault -- ../my-vault      # copy a local vault in (or use Settings > Import)
+npm run dev                      # http://localhost:3000
+```
+
+Without a Claude key you can read everything and track progress. Writing exercises, unlocking modules, drafting courses and the Viva Voce need a key: add it in Settings (guided) or set `ANTHROPIC_API_KEY`.
+
+## Data
+
+- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, sources in `06_Sources/`, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, XP events, open Viva sessions).
+- Back up `DATA_DIR` and you have everything.
+
+## Checks
+
+```bash
+npm test          # vitest: markdown, frontmatter, syllabus, scheduler, game rules, import/export
+npm run typecheck
+npm run build
+```
+
+## Deploying (not done yet)
+
+Target: the existing Lightsail instance behind Caddy. Nothing has been deployed. Sketch for when we do it together:
+
+1. `npm ci && npm run build`, then copy `.next/standalone`, `.next/static` (to `.next/standalone/.next/static`) `public` (to `.next/standalone/public`) and `prompts` (to `.next/standalone/prompts`).
+2. Run `node server.js` from the standalone folder with `PORT`, `DATA_DIR`, `APP_PASSWORD`, `SESSION_SECRET` set, under systemd or pm2 (check which the instance already uses).
+3. Caddy: `university.example.com { reverse_proxy localhost:3000 }`. Caddy handles HTTPS. Streaming responses work as is.

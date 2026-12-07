@@ -1,0 +1,285 @@
+import fs from "node:fs";
+import path from "node:path";
+import { COURSES, safeVaultPath, vaultDir } from "./paths";
+import { asDate, asNumber, parseDoc, setField, wikiTarget } from "./frontmatter";
+import { fromRoman, toRoman } from "./roman";
+
+export type Verdict = "Pass with Distinction" | "Pass" | "Re-examine";
+
+export type Lesson = {
+  id: string; // courseSlug/moduleNumeral/lessonNumber
+  course: string;
+  courseSlug: string;
+  module: number;
+  numeral: string;
+  number: number;
+  title: string;
+  path: string; // vault-relative
+  hours: number;
+  deadline: string | null;
+  completed: boolean;
+  image: string | null;
+  exerciseCount: number;
+  vivaPath: string | null;
+  verdict: Verdict | null;
+};
+
+export type Module = {
+  number: number;
+  numeral: string;
+  title: string;
+  subtitle: string;
+  anchor: string;
+  challenge: string;
+  heuristic: string;
+  lessons: Lesson[];
+  dir: string | null;
+};
+
+export type Course = {
+  name: string;
+  slug: string;
+  dir: string;
+  syllabusPath: string | null;
+  totalHours: number | null;
+  modules: Module[];
+  capstone: string | null;
+  color: string;
+  icon: CourseIcon;
+};
+
+export type CourseIcon = "globe" | "flask" | "eye" | "book" | "leaf" | "compass" | "music" | "atom";
+
+const PALETTE = ["#2FA9DE", "#8A7BDB", "#4DBE86", "#F0A040", "#E57FA0", "#3BB8B0", "#6C8EEF", "#D9A13B"];
+const KNOWN: Record<string, string> = { civilization: "#2FA9DE", hierology: "#8A7BDB", alchemy: "#4DBE86" };
+
+export function slugify(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function hash(s: string): number {
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+export function courseColor(name: string): string {
+  return KNOWN[slugify(name)] || PALETTE[hash(name) % PALETTE.length];
+}
+
+export function courseIcon(name: string, text = ""): CourseIcon {
+  return iconFrom(name.toLowerCase()) || iconFrom(text.slice(0, 2000).toLowerCase()) || "book";
+}
+
+function iconFrom(t: string): CourseIcon | null {
+  if (/civili|histor|empire|geograph/.test(t)) return "globe";
+  if (/alchem|chem|cook|kitchen|molecul/.test(t)) return "flask";
+  if (/hierolog|relig|sacred|myth|spirit|god/.test(t)) return "eye";
+  if (/botan|plant|garden|ecolog/.test(t)) return "leaf";
+  if (/music|sound|rhythm/.test(t)) return "music";
+  if (/physic|quantum|math/.test(t)) return "atom";
+  if (/architect|design|engineer/.test(t)) return "compass";
+  return null;
+}
+
+function read(rel: string): string {
+  return fs.readFileSync(safeVaultPath(rel), "utf8");
+}
+
+function exists(rel: string): boolean {
+  return fs.existsSync(safeVaultPath(rel));
+}
+
+/** Parse the Grand Syllabus module callouts. */
+export function parseSyllabus(text: string): { modules: Omit<Module, "lessons" | "dir">[]; totalHours: number | null; capstone: string | null } {
+  const lines = text.split(/\r?\n/);
+  const modules: Omit<Module, "lessons" | "dir">[] = [];
+  let cur: Omit<Module, "lessons" | "dir"> | null = null;
+  let section = "";
+  for (const raw of lines) {
+    const head = raw.match(/^>\s*\[!\w+\][-+]?\s*Module\s+([IVXLC]+|\d+)\s*[:.\-–]\s*(.+)$/i);
+    if (head) {
+      const num = /^\d+$/.test(head[1]) ? parseInt(head[1], 10) : fromRoman(head[1]);
+      const full = head[2].trim();
+      const sub = full.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      cur = { number: num, numeral: toRoman(num), title: sub ? sub[1] : full, subtitle: sub ? sub[2] : "", anchor: "", challenge: "", heuristic: "" };
+      modules.push(cur);
+      section = "";
+      continue;
+    }
+    if (!cur) continue;
+    if (!raw.startsWith(">")) {
+      if (raw.trim() !== "") cur = null;
+      continue;
+    }
+    const body = raw.replace(/^>\s?/, "");
+    const h = body.match(/^###\s*(.+)/);
+    if (h) {
+      const k = h[1].toLowerCase();
+      section = k.includes("anchor") ? "anchor" : k.includes("challenge") ? "challenge" : k.includes("heuristic") ? "heuristic" : "";
+      continue;
+    }
+    if (section && body.trim()) {
+      const key = section as "anchor" | "challenge" | "heuristic";
+      cur[key] = (cur[key] ? cur[key] + "\n" : "") + body.trim();
+    }
+  }
+  const tot = text.match(/Total Hours\s*\**\s*[-–:]\s*\**\s*~?\s*(\d+)/i);
+  const capIdx = lines.findIndex((l) => /^#\s+The Final Capstone/i.test(l));
+  let capstone: string | null = null;
+  if (capIdx >= 0) {
+    const rest = lines.slice(capIdx + 1);
+    const end = rest.findIndex((l) => /^#\s/.test(l));
+    capstone = rest.slice(0, end < 0 ? undefined : end).join("\n").trim();
+  }
+  return { modules, totalHours: tot ? parseInt(tot[1], 10) : null, capstone };
+}
+
+const LESSON_RE = /^Lesson\s+(\d+)\s*-\s*(.+)\.md$/i;
+
+function readLesson(course: string, courseSlug: string, moduleNum: number, moduleDir: string, file: string, all: string[]): Lesson | null {
+  const m = file.match(LESSON_RE);
+  if (!m) return null;
+  const title = m[2].trim();
+  if (/^viva voce/i.test(title)) return null;
+  const number = parseInt(m[1], 10);
+  const rel = `${moduleDir}/${file}`;
+  const text = read(rel);
+  const { data, body } = parseDoc(text);
+  const vivaFile = all.find((f) => new RegExp(`^Lesson\\s+${number}\\s*-\\s*Viva Voce\\.md$`, "i").test(f));
+  const vivaPath = vivaFile ? `${moduleDir}/${vivaFile}` : null;
+  const exerciseCount = (body.match(/^#\s+Exercise\s+[IVXLC]+\b/gim) || []).length;
+  return {
+    id: `${courseSlug}/${toRoman(moduleNum).toLowerCase()}/${number}`,
+    course,
+    courseSlug,
+    module: moduleNum,
+    numeral: toRoman(moduleNum),
+    number,
+    title,
+    path: rel,
+    hours: asNumber(data["total time (hrs)"]) ?? 2,
+    deadline: asDate(data.deadline),
+    completed: data.completed === true || String(data.completed).toLowerCase() === "true",
+    image: wikiTarget(data.image),
+    exerciseCount,
+    vivaPath,
+    verdict: vivaPath ? parseVerdict(read(vivaPath)) : null,
+  };
+}
+
+export function parseVerdict(text: string): Verdict | null {
+  const m = text.match(/\[!quote\][-+]?\s*(Pass with Distinction|Pass|Re-?examine)/i);
+  if (!m) return null;
+  const v = m[1].toLowerCase();
+  if (v.includes("distinction")) return "Pass with Distinction";
+  if (v.startsWith("re")) return "Re-examine";
+  return "Pass";
+}
+
+export function listCourses(): Course[] {
+  const root = path.join(vaultDir(), COURSES);
+  if (!fs.existsSync(root)) return [];
+  const out: Course[] = [];
+  for (const name of fs.readdirSync(root).sort()) {
+    const dirRel = `${COURSES}/${name}`;
+    const full = path.join(root, name);
+    if (!fs.statSync(full).isDirectory()) continue;
+    out.push(loadCourse(name, dirRel));
+  }
+  return out;
+}
+
+function loadCourse(name: string, dirRel: string): Course {
+  const files = fs.readdirSync(safeVaultPath(dirRel));
+  const syl = files.find((f) => /Grand Syllabus\.md$/i.test(f));
+  const sylText = syl ? read(`${dirRel}/${syl}`) : "";
+  const parsed = parseSyllabus(sylText);
+  const slug = slugify(name);
+  const moduleDirs = files.filter((f) => /^Module\s+([IVXLC]+|\d+)$/i.test(f) && fs.statSync(safeVaultPath(`${dirRel}/${f}`)).isDirectory());
+  const byNum = new Map<number, string>();
+  for (const d of moduleDirs) {
+    const t = d.replace(/^Module\s+/i, "");
+    byNum.set(/^\d+$/.test(t) ? parseInt(t, 10) : fromRoman(t), `${dirRel}/${d}`);
+  }
+  const modules: Module[] = parsed.modules.map((m) => ({ ...m, lessons: [], dir: byNum.get(m.number) || null }));
+  // module folders not mentioned in the syllabus still count
+  for (const [num, dir] of byNum) {
+    if (!modules.find((m) => m.number === num))
+      modules.push({ number: num, numeral: toRoman(num), title: `Module ${toRoman(num)}`, subtitle: "", anchor: "", challenge: "", heuristic: "", lessons: [], dir });
+  }
+  modules.sort((a, b) => a.number - b.number);
+  for (const mod of modules) {
+    if (!mod.dir) continue;
+    const all = fs.readdirSync(safeVaultPath(mod.dir));
+    mod.lessons = all
+      .map((f) => readLesson(name, slug, mod.number, mod.dir!, f, all))
+      .filter((l): l is Lesson => !!l)
+      .sort((a, b) => a.number - b.number);
+  }
+  return {
+    name,
+    slug,
+    dir: dirRel,
+    syllabusPath: syl ? `${dirRel}/${syl}` : null,
+    totalHours: parsed.totalHours,
+    modules,
+    capstone: parsed.capstone,
+    color: courseColor(name),
+    icon: courseIcon(name, sylText),
+  };
+}
+
+export function getCourse(slug: string): Course | null {
+  return listCourses().find((c) => c.slug === slug) || null;
+}
+
+export function allLessons(courses = listCourses()): Lesson[] {
+  return courses.flatMap((c) => c.modules.flatMap((m) => m.lessons));
+}
+
+export function getLesson(id: string): { course: Course; module: Module; lesson: Lesson } | null {
+  const [cs] = id.split("/");
+  const course = getCourse(cs);
+  if (!course) return null;
+  for (const module of course.modules) {
+    const lesson = module.lessons.find((l) => l.id === id);
+    if (lesson) return { course, module, lesson };
+  }
+  return null;
+}
+
+export function readFile(rel: string): string {
+  return read(rel);
+}
+
+export function writeFile(rel: string, text: string) {
+  const full = safeVaultPath(rel);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, text, "utf8");
+}
+
+export function fileExists(rel: string): boolean {
+  return exists(rel);
+}
+
+export function updateLessonField(lesson: Lesson, key: string, value: unknown) {
+  writeFile(lesson.path, setField(read(lesson.path), key, value));
+}
+
+/** Course progress: share of lessons in the whole syllabus that are done, estimated by module. */
+export function courseProgress(c: Course): { done: number; total: number; pct: number; modulesDone: number } {
+  const lessons = c.modules.flatMap((m) => m.lessons);
+  const done = lessons.filter((l) => l.completed).length;
+  const modulesDone = c.modules.filter((m) => m.lessons.length > 0 && m.lessons.every((l) => l.completed)).length;
+  // modules not yet broken into lessons are assumed to be the size of an average known module
+  const known = c.modules.filter((m) => m.lessons.length > 0);
+  const avg = known.length ? lessons.length / known.length : 3;
+  const total = lessons.length + c.modules.filter((m) => m.lessons.length === 0).length * avg;
+  return { done, total: Math.round(total), pct: total ? Math.round((done / total) * 100) : 0, modulesDone };
+}

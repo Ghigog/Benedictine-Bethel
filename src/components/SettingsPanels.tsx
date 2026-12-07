@@ -1,0 +1,229 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/client/api";
+import { play, setSound, soundOn } from "@/lib/client/sound";
+
+export function ClaudeSetup({ status, hint, fromEnv, onDone }: { status: boolean; hint?: string | null; fromEnv?: boolean; onDone?: () => void }) {
+  const router = useRouter();
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(status ? hint || "connected" : null);
+
+  async function test() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ hint: string }>("/api/settings/key", "POST", { key });
+      setOk(r.hint);
+      setKey("");
+      play("correct");
+      onDone?.();
+      router.refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+      play("notyet");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (ok)
+    return (
+      <div className="stack">
+        <div className="note" style={{ borderColor: "#9ed9b5", background: "var(--green-soft)" }}>
+          <b style={{ color: "var(--green)" }}>Claude is connected.</b> {fromEnv ? "The key comes from the server's environment." : `Key ${ok}.`}
+        </div>
+        {!fromEnv && (
+          <button
+            className="btn small alt grey"
+            style={{ alignSelf: "flex-start" }}
+            onClick={async () => {
+              await api("/api/settings/key", "DELETE");
+              setOk(null);
+              router.refresh();
+            }}
+          >
+            Remove key
+          </button>
+        )}
+      </div>
+    );
+
+  return (
+    <div className="stack">
+      <ol className="stack" style={{ margin: 0, paddingLeft: 20, gap: 6 }}>
+        <li>
+          Open the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" style={{ color: "var(--blue)", fontWeight: 700 }}>Claude Console</a> and sign in. It's separate from your claude.ai account, and API use is billed there.
+        </li>
+        <li>Choose <b>Create Key</b>, name it "Benedictine Bethel", and copy it.</li>
+        <li>Paste it here. It's stored on your own server and never shown again.</li>
+      </ol>
+      <div className="row">
+        <input className="input grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API key" />
+        <button className="btn" style={{ width: "auto", padding: "0 18px" }} disabled={busy || key.trim().length < 20} onClick={test}>{busy ? "Testing…" : "Connect"}</button>
+      </div>
+      {err && <div className="note err">{err}</div>}
+    </div>
+  );
+}
+
+export function ModelPick({ models, value }: { models: { id: string; label: string; note: string }[]; value: string }) {
+  const [v, setV] = useState(value);
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {models.map((m) => (
+        <button
+          key={m.id}
+          className={`sess ${v === m.id ? "today" : ""}`}
+          style={{ textAlign: "left", cursor: "pointer", font: "inherit" }}
+          onClick={async () => {
+            setV(m.id);
+            play("tap");
+            await api("/api/settings", "POST", { model: m.id });
+          }}
+        >
+          <i style={{ background: v === m.id ? "var(--blue)" : "var(--line)" }} />
+          <div className="grow">
+            <b>{m.label}</b>
+            <div className="lbl">{m.note}</div>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Appearance() {
+  const [theme, setTheme] = useState("light");
+  const [sound, setS] = useState(false);
+  useEffect(() => {
+    setTheme(localStorage.getItem("gu.theme") || "light");
+    setS(soundOn());
+  }, []);
+  function pickTheme(t: string) {
+    setTheme(t);
+    localStorage.setItem("gu.theme", t);
+    const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    play("tap");
+  }
+  return (
+    <div className="stack">
+      <div className="field">
+        <span className="lbl">Theme</span>
+        <div className="seg">
+          {[["light", "Light"], ["dark", "Dark"], ["system", "Match system"]].map(([k, l]) => (
+            <button key={k} className={theme === k ? "on" : ""} onClick={() => pickTheme(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <span className="lbl">Sound</span>
+        <div className="seg">
+          {[[false, "Off"], [true, "On"]].map(([k, l]) => (
+            <button
+              key={String(k)}
+              className={sound === k ? "on" : ""}
+              onClick={() => {
+                setSound(k as boolean);
+                setS(k as boolean);
+                if (k) play("pop");
+                window.dispatchEvent(new Event("gu-sound"));
+              }}
+            >
+              {l as string}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function NameField({ value }: { value: string }) {
+  const [v, setV] = useState(value);
+  return (
+    <label className="field">
+      <span className="lbl">What should the porter call you?</span>
+      <input className="input" value={v} maxLength={40} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() && api("/api/settings", "POST", { name: v })} />
+    </label>
+  );
+}
+
+export function ImportPanel({ defaultRepo, onDone }: { defaultRepo?: string; onDone?: (r: { files: number; courses: string[]; credited: number }) => void }) {
+  const router = useRouter();
+  const [repo, setRepo] = useState(defaultRepo || "");
+  const [branch, setBranch] = useState("main");
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [res, setRes] = useState<{ files: number; courses: string[]; credited: number } | null>(null);
+
+  async function run(body: object | FormData) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ files: number; courses: string[]; credited: number }>("/api/import", "POST", body);
+      setRes(r);
+      play("fanfare");
+      onDone?.(r);
+      router.refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="field">
+        <span className="lbl">From GitHub (owner/repository)</span>
+        <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
+        <div className="row2">
+          <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch" aria-label="Branch" />
+          <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
+        </div>
+        <button className="btn" disabled={busy || !repo.trim()} onClick={() => run({ repo, branch, token: token || undefined })}>{busy ? "Importing…" : "Import from GitHub"}</button>
+      </div>
+      <label className="drop" style={{ cursor: "pointer" }}>
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const d = new FormData();
+            d.set("zip", f);
+            run(d);
+          }}
+        />
+        Or upload a .zip of your vault folder
+      </label>
+      {res && (
+        <div className="note warm">
+          <b>Imported {res.files} files.</b> {res.courses.length ? `Courses: ${res.courses.join(", ")}.` : "No courses found yet."} {res.credited ? `${res.credited} finished lessons credited.` : ""}
+        </div>
+      )}
+      {err && <div className="note err">{err}</div>}
+      <p className="lbl" style={{ margin: 0 }}>Importing again updates files with the same name and keeps your progress.</p>
+    </div>
+  );
+}
+
+export function SignOut() {
+  return (
+    <button
+      className="btn alt grey"
+      onClick={async () => {
+        await api("/api/logout");
+        location.href = "/login";
+      }}
+    >
+      Sign out
+    </button>
+  );
+}

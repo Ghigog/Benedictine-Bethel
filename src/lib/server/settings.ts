@@ -1,0 +1,66 @@
+import { getDb } from "./db";
+
+export type Settings = {
+  studyDays: number[]; // 0 = Sunday
+  weeklyHours: number;
+  model: string;
+  activeCourses: string[]; // course folder names, in rotation order; empty = all
+  name: string;
+  onboarded: boolean;
+};
+
+export const MODELS = [
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "The best teacher. Recommended." },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", note: "Quicker and cheaper." },
+  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", note: "Fastest and cheapest. Lighter lessons." },
+];
+
+const DEFAULTS: Settings = {
+  studyDays: [1, 3, 6],
+  weeklyHours: 4,
+  model: "claude-opus-5-5",
+  activeCourses: [],
+  name: "Dylan",
+  onboarded: false,
+};
+
+export function getSettings(): Settings {
+  const rows = getDb().prepare(`SELECT key, value FROM settings WHERE key NOT LIKE 'secret:%'`).all() as {
+    key: string;
+    value: string;
+  }[];
+  const s: Record<string, unknown> = { ...DEFAULTS };
+  for (const r of rows) {
+    try {
+      s[r.key] = JSON.parse(r.value);
+    } catch {
+      /* ignore */
+    }
+  }
+  return s as Settings;
+}
+
+export function saveSettings(patch: Partial<Settings>) {
+  const stmt = getDb().prepare(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
+  for (const [k, v] of Object.entries(patch)) {
+    if (!(k in DEFAULTS)) continue;
+    stmt.run(k, JSON.stringify(v));
+  }
+}
+
+export function getSecret(name: string): string | null {
+  const r = getDb().prepare(`SELECT value FROM settings WHERE key = ?`).get(`secret:${name}`) as { value: string } | undefined;
+  return r ? r.value : null;
+}
+
+export function setSecret(name: string, value: string | null) {
+  if (value === null) getDb().prepare(`DELETE FROM settings WHERE key = ?`).run(`secret:${name}`);
+  else
+    getDb()
+      .prepare(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .run(`secret:${name}`, value);
+}
+
+export function apiKey(): string | null {
+  return process.env.ANTHROPIC_API_KEY || getSecret("anthropic_api_key");
+}

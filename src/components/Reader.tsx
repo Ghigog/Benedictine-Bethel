@@ -152,7 +152,7 @@ export function Reader(props: {
               </div>
               <label className="field">
                 <span className="lbl">Anything to focus on? (optional)</span>
-                <input className="input" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="e.g. something I can do at my desk in 30 minutes" maxLength={500} />
+                <input className="input" name="exercise-focus" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="e.g. something I can do at my desk in 30 minutes" maxLength={500} />
               </label>
               <button className="btn" disabled={busy} onClick={write}>Write Exercise {toRoman(exCount + 1)}</button>
             </>

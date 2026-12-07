@@ -94,7 +94,7 @@ export function Drafting({ depths, sources: initial, weeklyHours, hasKey, booksR
         <>
           <label className="field">
             <span className="lbl">Subject</span>
-            <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Byzantine History, Music Theory, Stoicism" maxLength={300} />
+            <input className="input" name="course-subject" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Byzantine History, Music Theory, Stoicism" maxLength={300} />
           </label>
           <div className="field">
             <span className="lbl">Depth: {depths[depth].hint}</span>

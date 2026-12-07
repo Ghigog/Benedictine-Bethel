@@ -532,3 +532,7 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .round-btn.nudge { animation: nudge 0.5s ease-in-out 2; border-color: var(--blue); color: var(--blue); }
 @keyframes nudge { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
 @media (prefers-reduced-motion: reduce) { .round-btn.nudge { animation: none; } }
+
+/* secrets: masked without type=password, so browsers don't treat the page as a login form */
+.input.secret { -webkit-text-security: disc; text-security: disc; }
+.input.secret:placeholder-shown { -webkit-text-security: none; text-security: none; }

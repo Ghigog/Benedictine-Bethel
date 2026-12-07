@@ -28,7 +28,7 @@ export function exampleLesson(): { main: string; exercise: string | null; viva: 
 }
 
 function courseSources(course: string) {
-  return sourceBlocks(listSources(course).map((s) => ({ name: s.name, full: s.full })));
+  return sourceBlocks(listSources(course));
 }
 
 /* ---------- ARCHITECTUS: draft a new course ---------- */
@@ -55,7 +55,7 @@ export async function draftSyllabus(opts: { subject: string; depth: Depth; weekl
     system: SYSTEM("architectus"),
     effort: "high",
     content: [
-      ...sourceBlocks(picked.map((s) => ({ name: s.name, full: s.full }))),
+      ...(await sourceBlocks(picked)),
       {
         type: "text",
         text:
@@ -115,7 +115,7 @@ export async function unlockModule(slug: string, moduleNumber: number, onProgres
     schema: LESSONS_SCHEMA,
     onProgress,
     content: [
-      ...courseSources(course.name),
+      ...await courseSources(course.name),
       { type: "text", text: `<grand_syllabus>\n${syllabus}\n</grand_syllabus>` },
       ...(ex ? [{ type: "text" as const, text: `<example_lesson note="house style to match, from another course">\n${ex.main}\n</example_lesson>` }] : []),
       { type: "text", text: `Break down Module ${mod.numeral}: ${mod.title}${mod.subtitle ? ` (${mod.subtitle})` : ""} into lessons now.` },
@@ -147,7 +147,7 @@ export async function writeExercise(lessonId: string, focus: string, onText: (t:
     system: SYSTEM("exercitium"),
     effort: "high",
     content: [
-      ...courseSources(course.name),
+      ...await courseSources(course.name),
       ...(ex?.exercise ? [{ type: "text" as const, text: `<example_exercise note="house style to match, from another lesson">\n${ex.exercise}\n</example_exercise>` }] : []),
       { type: "text", text: `<lesson course="${course.name}">\n${parseDoc(text).body}\n</lesson>` },
       { type: "text", text: `Write Exercise ${numeral} for this lesson now.${focus ? `\nThe student asks you to focus on: ${focus}` : ""}` },

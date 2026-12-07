@@ -10,7 +10,7 @@ import { play } from "@/lib/client/sound";
 
 const STEPS = ["Your library", "Your rhythm", "Claude"];
 const LINES = [
-  "Welcome to your university. I'm Ding, the porter. First, let's bring your books in: the PDFs and notes you want to learn from.",
+  "Welcome to your university. I'm Ding, the porter. First, let's bring your books in: the PDFs and EPUBs you want to learn from.",
   "Lovely. Now, which days suit you? I'll plan around them, and never mark anything overdue.",
   "Last thing: Claude drafts your courses, writes the exercises and plays the Examiner.",
 ];
@@ -51,7 +51,7 @@ export function Welcome({ name, studyDays, weeklyHours, hasKey, courses, vaultRe
     >
       {step === 0 && (
         <div className="stack enter">
-                    <ImportPanel defaultRepo={vaultRepo} showNext={false} onDone={(r) => setFiled((n) => n + r.sources)} />
+                    <ImportPanel defaultRepo={vaultRepo} showNext={false} onDone={(r) => setFiled((n) => n + r.books)} />
           <button className="btn" onClick={() => { setStep(1); play("pop"); }}>{have.length || filed ? "Next" : "Skip for now"}</button>
         </div>
       )}

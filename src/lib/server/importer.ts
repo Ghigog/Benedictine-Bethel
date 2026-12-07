@@ -3,6 +3,7 @@ import path from "node:path";
 import JSZip from "jszip";
 import { SOURCES, vaultDir } from "./paths";
 import { UNSORTED } from "./sources";
+import { BOOK, readBookMeta } from "./books";
 import { invalidateAssets } from "./assets";
 
 const SKIP = /^(\.obsidian|\.git|\.trash|\.github|node_modules)(\/|$)/;
@@ -22,35 +23,37 @@ function writeRel(rel: string, data: Buffer) {
   fs.writeFileSync(full, data);
 }
 
-export type ImportResult = { sources: number; drawers: string[] };
+export type ImportResult = { books: number; titles: string[] };
 
 type Entry = { rel: string; read: () => Promise<Buffer> | Buffer };
 
-const SOURCE_OK = /\.(pdf|md|markdown|txt|png|jpe?g|webp|gif)$/i;
 const clean = (seg: string) => seg.replace(/[^\w .()\-&,']/g, "_").trim().slice(0, 100) || "file";
 
 /**
- * Everything imported is source material: every PDF, note, Markdown, text or image file is filed
- * in the Archive, one drawer per top-level folder, ready for the Drafting Table. Courses only ever
- * come from the Drafting Table.
+ * Imports bring in books only: every PDF and EPUB, wherever it sits in the repo, lands in the
+ * Library drawer of the Archive with its title and author. Notes, images, scripts and the rest
+ * are left behind. Courses only ever come from the Drafting Table.
  */
 async function ingest(entries: Entry[]): Promise<ImportResult> {
-  let sources = 0;
-  const drawers = new Set<string>();
+  const seen = new Map<string, string>(); // file name -> source path in this import
+  const books: { title: string; author: string | null }[] = [];
   for (const e of entries) {
-    if (!keep(e.rel) || !SOURCE_OK.test(e.rel)) continue;
-    const parts = e.rel.split("/");
-    const drawer = parts.length > 1 ? clean(parts[0]) : UNSORTED;
-    const name = (parts.length > 1 ? parts.slice(1) : parts).map(clean).join(" - ");
-    writeRel(`${SOURCES}/${drawer}/${name}`, await e.read());
-    drawers.add(drawer);
-    sources++;
+    if (!keep(e.rel) || !BOOK.test(e.rel)) continue;
+    let name = clean(e.rel.split("/").pop()!);
+    if (seen.has(name) && seen.get(name) !== e.rel) {
+      const ext = path.extname(name);
+      name = `${name.slice(0, -ext.length)} (${clean(e.rel.split("/").slice(-2, -1)[0] || "2")})${ext}`;
+    }
+    seen.set(name, e.rel);
+    const rel = `${SOURCES}/${UNSORTED}/${name}`;
+    writeRel(rel, await e.read());
+    books.push(await readBookMeta(rel, path.join(vaultDir(), rel)));
   }
   invalidateAssets();
-  return { sources, drawers: [...drawers].sort() };
+  return { books: books.length, titles: books.map((b) => b.title).slice(0, 50) };
 }
 
-/** Import from a .zip (a GitHub archive or a zipped folder of sources). */
+/** Import from a .zip (a GitHub archive or a zipped folder of books). */
 export async function importZip(buf: Buffer): Promise<ImportResult> {
   const zip = await JSZip.loadAsync(buf);
   const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
@@ -60,7 +63,7 @@ export async function importZip(buf: Buffer): Promise<ImportResult> {
   return ingest(names.map((n) => ({ rel: strip && n.startsWith(strip) ? n.slice(strip.length) : n, read: () => zip.files[n].async("nodebuffer") })));
 }
 
-/** Import from a folder on the server (development, or sources checked out on the instance). */
+/** Import from a folder on the server (development, or books checked out on the instance). */
 export async function importFolder(dir: string): Promise<ImportResult> {
   const root = path.resolve(dir);
   const entries: Entry[] = [];

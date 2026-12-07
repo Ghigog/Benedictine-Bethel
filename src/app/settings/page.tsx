@@ -38,7 +38,7 @@ export default function SettingsPage() {
         <NameField value={s.name} />
         <Appearance />
       </Section>
-      <Section id="import" title="Bring in sources">
+      <Section id="import" title="Bring in your books">
         <ImportPanel defaultRepo={process.env.SOURCES_REPO || process.env.VAULT_REPO || ""} />
       </Section>
       <Section id="export" title="Export">

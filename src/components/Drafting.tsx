@@ -8,7 +8,7 @@ import { useReward } from "./Reward";
 import { UnlockModule } from "./UnlockModule";
 
 type Depths = Record<string, { label: string; modules: string; hint: string }>;
-type Src = { name: string; rel: string; kind: string; drawer: string };
+type Src = { name: string; rel: string; kind: string; drawer: string; title: string; author: string | null };
 type Made = { slug: string; name: string; modules: { number: number; numeral: string; title: string; subtitle: string }[]; totalHours: number | null };
 
 export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { depths: Depths; sources: Src[]; weeklyHours: number; hasKey: boolean }) {
@@ -25,11 +25,11 @@ export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { de
 
   async function upload(files: FileList) {
     const f = new FormData();
-    f.set("course", "Unsorted");
+    f.set("course", "Library");
     [...files].forEach((x) => f.append("files", x));
     try {
-      const r = await api<{ saved: { name: string; rel: string; kind: string }[] }>("/api/sources", "POST", f);
-      setSources((s) => [...r.saved.map((x) => ({ ...x, drawer: "Unsorted" })), ...s]);
+      const r = await api<{ saved: Src[] }>("/api/sources", "POST", f);
+      setSources((s) => [...r.saved.map((x) => ({ ...x, drawer: "Library" })), ...s]);
       setPicked((p) => new Set([...p, ...r.saved.map((x) => x.rel)]));
       play("clunk");
     } catch (e) {
@@ -102,48 +102,42 @@ export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { de
             </div>
           </div>
           <div className="field">
-            <span className="lbl">Sources to build from{picked.size ? `: ${picked.size} chosen` : ""}. Picking a whole drawer names the course after it.</span>
-            {[...new Set(sources.map((x) => x.drawer))].map((d) => {
-              const inDrawer = sources.filter((x) => x.drawer === d);
-              const all = inDrawer.every((x) => picked.has(x.rel));
-              return (
-                <div key={d} className="panel pad stack" style={{ gap: 8 }}>
-                  <div className="row" style={{ justifyContent: "space-between" }}>
-                    <b>{d} <span className="muted">{inDrawer.length}</span></b>
-                    <button
-                      className={`chip ${all ? "on" : ""}`}
-                      aria-pressed={all}
-                      onClick={() => {
-                        setPicked((p) => {
-                          const n = new Set(p);
-                          inDrawer.forEach((x) => (all ? n.delete(x.rel) : n.add(x.rel)));
-                          return n;
-                        });
-                        if (!all && !subject.trim() && d !== "Unsorted") setSubject(d);
-                        play("tap");
-                      }}
-                    >
-                      {all ? "Using all" : "Use all"}
-                    </button>
-                  </div>
-                  <div className="chips">
-                    {inDrawer.map((x) => (
-                      <button
-                        key={x.rel}
-                        className={`chip ${picked.has(x.rel) ? "on" : ""}`}
-                        aria-pressed={picked.has(x.rel)}
-                        onClick={() => setPicked((p) => { const n = new Set(p); if (n.has(x.rel)) n.delete(x.rel); else n.add(x.rel); return n; })}
-                      >
-                        {x.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <span className="lbl">Books to learn from{picked.size ? `: ${picked.size} chosen` : ""}</span>
+              {sources.length > 1 && (
+                <button
+                  className={`chip ${picked.size === sources.length ? "on" : ""}`}
+                  onClick={() => { setPicked(picked.size === sources.length ? new Set() : new Set(sources.map((x) => x.rel))); play("tap"); }}
+                >
+                  {picked.size === sources.length ? "Clear" : "Choose all"}
+                </button>
+              )}
+            </div>
+            <div className="stack" style={{ gap: 6 }}>
+              {sources.map((x) => {
+                const on = picked.has(x.rel);
+                return (
+                  <button
+                    key={x.rel}
+                    className={`sess ${on ? "today" : ""}`}
+                    style={{ textAlign: "left", cursor: "pointer", font: "inherit" }}
+                    aria-pressed={on}
+                    onClick={() => { setPicked((p) => { const n = new Set(p); if (n.has(x.rel)) n.delete(x.rel); else n.add(x.rel); return n; }); play("tap"); }}
+                  >
+                    <i style={{ background: on ? "var(--blue)" : "var(--line)" }} />
+                    <div className="grow" style={{ minWidth: 0 }}>
+                      <b style={{ display: "block" }}>{x.title}</b>
+                      <span className="lbl">{x.author || "Unknown author"}</span>
+                    </div>
+                    <span className="pill">{x.kind.toUpperCase()}</span>
+                  </button>
+                );
+              })}
+              {!sources.length && <p className="lbl" style={{ margin: 0 }}>No books yet. Add one below, or bring in a repo of books from Settings.</p>}
+            </div>
             <label className="drop" style={{ cursor: "pointer", padding: 12 }}>
-              <input type="file" multiple accept=".pdf,.md,.markdown,.txt" hidden onChange={(e) => e.target.files && upload(e.target.files)} />
-              Add a PDF or notes
+              <input type="file" multiple accept=".pdf,.epub,application/pdf,application/epub+zip" hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+              Add a book (PDF or EPUB)
             </label>
           </div>
           <button className="btn" disabled={busy || subject.trim().length < 2} onClick={draft}>Draw up the syllabus</button>

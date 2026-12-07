@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import fs from "node:fs";
 import path from "node:path";
 import { apiKey, getSettings } from "./settings";
+import { epubText } from "./books";
 
 export class NoKeyError extends Error {
   constructor() {
@@ -114,18 +115,22 @@ export function prompt(name: string): string {
   return fs.readFileSync(path.join(PROMPT_DIR, `${name}.md`), "utf8");
 }
 
-/** Attach the course's sources: PDFs as documents, text files inline. */
-export function sourceBlocks(files: { name: string; full: string }[], budgetBytes = 24 * 1024 * 1024): Content {
+/** Attach the course's books: PDFs as documents, EPUBs as their plain text. */
+export async function sourceBlocks(files: { name: string; full: string; title?: string; author?: string | null }[], budgetBytes = 24 * 1024 * 1024): Promise<Content> {
   const out: Content = [];
   let used = 0;
   for (const f of files) {
-    const size = fs.statSync(f.full).size;
-    if (used + size > budgetBytes) continue;
-    used += size;
+    const label = f.title ? `${f.title}${f.author ? `, by ${f.author}` : ""}` : f.name;
     if (/\.pdf$/i.test(f.name)) {
-      out.push({ type: "document", title: f.name, source: { type: "base64", media_type: "application/pdf", data: fs.readFileSync(f.full).toString("base64") } });
-    } else if (/\.(md|txt|markdown)$/i.test(f.name)) {
-      out.push({ type: "document", title: f.name, source: { type: "text", media_type: "text/plain", data: fs.readFileSync(f.full, "utf8") } });
+      const size = fs.statSync(f.full).size;
+      if (used + size > budgetBytes) continue;
+      used += size;
+      out.push({ type: "document", title: label, source: { type: "base64", media_type: "application/pdf", data: fs.readFileSync(f.full).toString("base64") } });
+    } else if (/\.epub$/i.test(f.name)) {
+      const text = await epubText(f.full).catch(() => "");
+      if (!text || used + text.length > budgetBytes) continue;
+      used += text.length;
+      out.push({ type: "document", title: label, source: { type: "text", media_type: "text/plain", data: text } });
     }
   }
   return out;

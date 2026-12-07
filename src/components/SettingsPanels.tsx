@@ -152,7 +152,7 @@ export function NameField({ value }: { value: string }) {
   );
 }
 
-export type ImportResult = { sources: number; drawers: string[] };
+export type ImportResult = { books: number; titles: string[] };
 
 export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultRepo?: string; onDone?: (r: ImportResult) => void; showNext?: boolean }) {
   const router = useRouter();
@@ -184,7 +184,7 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
       <div className="field">
         <span className="lbl">From GitHub (owner/repository)</span>
         <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
-        <span className="lbl">A repo of sources: PDFs, notes, Markdown.</span>
+        <span className="lbl">A repo with your books. I bring in every PDF and EPUB and leave everything else.</span>
         <div className="row2">
           <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch (default)" aria-label="Branch, leave empty for the default branch" />
           <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
@@ -204,7 +204,7 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
             run(d);
           }}
         />
-        Or upload a .zip of your sources
+        Or upload a .zip of your books
       </label>
       {res && <ImportNote r={res} showNext={showNext} />}
       {err && <div className="note err">{err}</div>}
@@ -228,12 +228,13 @@ export function SignOut() {
 }
 
 function ImportNote({ r, showNext }: { r: ImportResult; showNext: boolean }) {
-  if (!r.sources) return <div className="note">Nothing to bring in: I found no PDFs, notes, Markdown or text files there.</div>;
+  if (!r.books) return <div className="note">No books there: I look for PDF and EPUB files.</div>;
+  const shown = r.titles.slice(0, 3).join(", ");
   return (
     <div className="note warm stack" style={{ gap: 8 }}>
       <span>
-        <b>{r.sources} source{r.sources === 1 ? "" : "s"} filed in your Archive</b>
-        {r.drawers.length ? `, in ${r.drawers.length === 1 ? "the " : ""}${r.drawers.join(", ")} drawer${r.drawers.length === 1 ? "" : "s"}` : ""}. Ready to found a course from them?
+        <b>{r.books} book{r.books === 1 ? "" : "s"} on your shelf</b>: {shown}
+        {r.books > 3 ? ` and ${r.books - 3} more` : ""}. Ready to found a course from them?
       </span>
       {showNext && <a className="btn small" href="/new" style={{ alignSelf: "flex-start" }}>Go to the Drafting Table</a>}
     </div>

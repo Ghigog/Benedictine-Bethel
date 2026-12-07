@@ -17,7 +17,7 @@ export function client(key = apiKey()): Anthropic {
   if (!key) throw new NoKeyError();
   // Always talk to Anthropic's API. ANTHROPIC_BASE_URL in the shell (often pointing at a local
   // model server for other tools) is ignored on purpose; BETHEL_API_BASE_URL overrides it if needed.
-  return new Anthropic({ apiKey: key, authToken: null, baseURL: process.env.BETHEL_API_BASE_URL || "https://api.anthropic.com", maxRetries: 2, timeout: 15 * 60 * 1000 });
+  return new Anthropic({ apiKey: key, authToken: null, baseURL: process.env.BETHEL_API_BASE_URL || "https://api.anthropic.com", maxRetries: 4, timeout: 15 * 60 * 1000 });
 }
 
 function model(): string {
@@ -97,12 +97,31 @@ export async function testKey(key: string): Promise<{ ok: true } | { ok: false; 
   }
 }
 
+type ApiBody = { error?: { type?: string; message?: string; details?: { error_code?: string } } };
+
+/** Turn an Anthropic error into a plain sentence, always keeping Anthropic's own words. */
 export function friendlyError(e: unknown): string {
   if (e instanceof NoKeyError) return e.message;
-  if (e instanceof Anthropic.AuthenticationError) return "Your Claude API key was not accepted. Update it in Settings.";
-  if (e instanceof Anthropic.RateLimitError) return "Claude is busy or your account hit a rate limit. Wait a minute and try again.";
-  if (e instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(e.message)) return "Your Anthropic account is out of credit. Top up in the Console, then try again.";
-  if (e instanceof Anthropic.APIError) return `Claude answered with an error (${e.status}). ${e.message}`;
+  if (e instanceof Anthropic.APIError) {
+    console.error("[claude]", e.status, e.requestID, JSON.stringify(e.error));
+    const body = (e.error || {}) as ApiBody;
+    const type = body.error?.type || "";
+    const code = body.error?.details?.error_code || "";
+    const said = body.error?.message || e.message;
+    const quote = said ? ` Anthropic says: "${said}"` : "";
+    const wait = Number(e.headers?.get?.("retry-after"));
+    if (e.status === 401 || type === "authentication_error") return `Your Claude API key was not accepted. Update it in Settings.${quote}`;
+    if (e.status === 403 || type === "permission_error") return `Your API key isn't allowed to do this.${quote}`;
+    if (/credit|billing|balance/i.test(said) || type === "billing_error")
+      return `Your Anthropic API account is out of credit. API credit is separate from a Claude.ai or Claude Code plan: top it up at console.anthropic.com under Billing.${quote}`;
+    if (code === "enforced_spend_limit_reached")
+      return `Your Anthropic API account reached its monthly spend limit. Raise it at console.anthropic.com under Limits.${quote}`;
+    if (e.status === 429 || type === "rate_limit_error")
+      return `Your API key hit Anthropic's rate limit${wait ? `. Try again in about ${Math.ceil(wait)} seconds` : ". Wait a minute and try again"}.${quote}`;
+    if (e.status === 529 || type === "overloaded_error") return "Claude is overloaded right now (that's on Anthropic's side, not your account). Try again in a minute.";
+    if (e.status && e.status >= 500) return `Anthropic had a server error (${e.status}). Try again in a minute.${quote}`;
+    return `Claude answered with an error${e.status ? ` (${e.status})` : ""}.${quote}`;
+  }
   if (e instanceof Error) return e.message;
   return String(e);
 }

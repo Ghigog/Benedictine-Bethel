@@ -4,17 +4,17 @@ import { useRouter } from "next/navigation";
 import { Room } from "./Room";
 import { Mascot } from "./Mascot";
 import { Rhythm } from "./Rhythm";
-import { ClaudeSetup } from "./SettingsPanels";
+import { ClaudeConnect } from "./SettingsPanels";
 import { api } from "@/lib/client/api";
 import { play } from "@/lib/client/sound";
 
 const STEPS = ["Your rhythm", "Claude"];
 const LINES = [
   "Welcome to your university. I'm Ding, the porter. First, which days suit you? I'll plan around them, and never mark anything overdue.",
-  "Last thing: Claude drafts your courses, suggests the reading list, writes the exercises and plays the Examiner.",
+  "Last thing: Claude drafts your courses, suggests the reading list, writes the exercises and plays the Examiner. It runs through your Claude Code sign-in.",
 ];
 
-export function Welcome({ name, studyDays, weeklyHours, hasKey, courses }: { name: string; studyDays: number[]; weeklyHours: number; hasKey: boolean; courses: string[] }) {
+export function Welcome({ name, studyDays, weeklyHours, connect, courses }: { connect: React.ComponentProps<typeof ClaudeConnect>; name: string; studyDays: number[]; weeklyHours: number; courses: string[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const have = courses;
@@ -55,7 +55,7 @@ export function Welcome({ name, studyDays, weeklyHours, hasKey, courses }: { nam
       )}
       {step === 1 && (
         <div className="stack enter">
-          <ClaudeSetup status={hasKey} />
+          <ClaudeConnect {...connect} />
           <button className="btn" onClick={finish}>{have.length ? "Open the university" : "Found my first course"}</button>
           <p className="lbl" style={{ textAlign: "center" }}>You can connect Claude in Settings any time.</p>
         </div>

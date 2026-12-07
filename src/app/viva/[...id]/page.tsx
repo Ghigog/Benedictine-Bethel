@@ -1,3 +1,4 @@
+import { claudeReady } from "@/lib/server/claude";
 import { notFound } from "next/navigation";
 import { VivaHall } from "@/components/VivaHall";
 import { getLesson, readFile } from "@/lib/server/vault";
@@ -7,7 +8,6 @@ import { renderMarkdown } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { lessonStage } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
-import { apiKey } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
       stage={lessonStage(lesson, allEvents())}
       open={open ? (publicState(open) as unknown as VivaView) : null}
       past={past}
-      hasKey={!!apiKey()}
+      hasKey={claudeReady()}
     />
   );
 }

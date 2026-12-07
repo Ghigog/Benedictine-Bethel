@@ -1,6 +1,6 @@
 # Benedictine Bethel
 
-A study app for a self-directed university. Bring in your sources (PDFs, notes, Markdown), found courses from them at the Drafting Table, and work through each lesson, exercise and Viva Voce with Claude. Everything is kept as plain Markdown, and you can export it whenever you like.
+A study app for a self-directed university. Name a subject at the Drafting Table and Claude drafts the course and its reading list, and work through each lesson, exercise and Viva Voce with Claude. Everything is kept as plain Markdown, and you can export it whenever you like.
 
 Sources come in from a GitHub repo, a zip, or a local folder, and are filed in the Archive, one drawer per top-level folder. Imports never create courses; courses only come from the Drafting Table.
 
@@ -32,7 +32,9 @@ npm run import-books -- ../my-library     # optional: file your own PDFs and EPU
 npm run dev                      # http://localhost:3000
 ```
 
-Without a Claude key you can read everything and track progress. Writing exercises, unlocking modules, drafting courses and the Viva Voce need a key: add it in Settings (guided) or set `BETHEL_ANTHROPIC_API_KEY`. The app always talks to api.anthropic.com, whatever `ANTHROPIC_BASE_URL` your shell has for other tools.
+By default the app runs every Claude call through **Claude Code** on the same computer (`claude -p`, no tools), so it uses your Claude plan and needs no API key. Install Claude Code and sign in once (`claude`); Settings and onboarding show whether it's ready. On a server (Lightsail), install and sign in to Claude Code there too, or set `CLAUDE_BIN` to its path. The child process never sees your shell's `ANTHROPIC_*` variables, so an `ANTHROPIC_BASE_URL` pointing at Ollama doesn't get in the way.
+
+Prefer an API key? Switch to **API key** in Settings and paste one, or set `BETHEL_ANTHROPIC_API_KEY`. API mode always talks to api.anthropic.com. Without Claude you can still read everything and track progress.
 
 ## Data
 

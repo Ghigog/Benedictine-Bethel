@@ -1,13 +1,44 @@
 import Anthropic from "@anthropic-ai/sdk";
 import fs from "node:fs";
 import path from "node:path";
-import { apiKey, getSettings } from "./settings";
+import { apiKey, getSettings, provider } from "./settings";
+import { CliError, cliStatus, runCli } from "./cli";
 import { epubText } from "./books";
 
 export class NoKeyError extends Error {
-  constructor() {
-    super("No Claude API key yet. Add one in Settings.");
+  constructor(msg = "No Claude API key yet. Add one in Settings, or switch to Claude Code.") {
+    super(msg);
   }
+}
+
+/** Ready to ask Claude: Claude Code installed and signed in, or an API key, depending on Settings. */
+export function claudeReady(): boolean {
+  return provider() === "cli" ? cliStatus().loggedIn : !!apiKey();
+}
+
+/** Content blocks flattened to text for Claude Code, which takes a plain prompt. */
+function asText(content: Content): string {
+  return content
+    .map((b) => {
+      if (b.type === "text") return b.text;
+      if (b.type === "document") {
+        const src = b.source as { type: string; data?: string };
+        return src.type === "text" ? `<document title="${b.title || ""}">\n${src.data}\n</document>` : `(The book "${b.title || "untitled"}" is a PDF and can't be attached here.)`;
+      }
+      return "";
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function historyText(h: Anthropic.Beta.Messages.BetaMessageParam[]): string {
+  if (!h.length) return "";
+  const turns = h.map((m) => `[${m.role === "user" ? "Student turn" : "Your earlier reply"}]\n${typeof m.content === "string" ? m.content : asText(m.content as Content)}`);
+  return `The conversation so far:\n\n${turns.join("\n\n")}\n\n[Now the new turn]\n`;
+}
+
+function cliModel(): string | undefined {
+  return getSettings().model || undefined;
 }
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -21,6 +52,7 @@ export function client(key = apiKey()): Anthropic {
 }
 
 function model(): string {
+  // API mode needs a model id; "" means "same as Claude Code" and falls back to Opus here
   return getSettings().model || "claude-opus-5-5";
 }
 
@@ -48,6 +80,20 @@ export async function generateJSON<T>(opts: {
   onProgress?: (chars: number) => void;
   history?: Anthropic.Beta.Messages.BetaMessageParam[];
 }): Promise<T> {
+  if (provider() === "cli") {
+    if (!cliStatus().loggedIn) throw new NoKeyError(notReadyMessage());
+    let n = 0;
+    const r = await runCli({
+      system: opts.system,
+      prompt: historyText(opts.history || []) + asText(opts.content),
+      schema: opts.schema,
+      model: cliModel(),
+      effort: opts.effort ?? "medium",
+      onText: opts.onProgress ? (t) => opts.onProgress!((n += t.length)) : undefined,
+    });
+    if (r.structured !== undefined && r.structured !== null) return r.structured as T;
+    return JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, "")) as T;
+  }
   const m = model();
   const stream = client().beta.messages.stream({
     model: m,
@@ -67,6 +113,11 @@ export async function generateJSON<T>(opts: {
 
 /** Stream Markdown text, calling onText with each piece. Returns the whole text. */
 export async function streamMarkdown(opts: { system: string; content: Content; effort?: Effort; maxTokens?: number; onText: (t: string) => void }): Promise<string> {
+  if (provider() === "cli") {
+    if (!cliStatus().loggedIn) throw new NoKeyError(notReadyMessage());
+    const r = await runCli({ system: opts.system, prompt: asText(opts.content), model: cliModel(), effort: opts.effort ?? "high", onText: opts.onText });
+    return r.text;
+  }
   const m = model();
   const stream = client().beta.messages.stream({
     model: m,
@@ -81,6 +132,12 @@ export async function streamMarkdown(opts: { system: string; content: Content; e
   const msg = await stream.finalMessage();
   check(msg);
   return textOf(msg);
+}
+
+function notReadyMessage(): string {
+  const s = cliStatus(true);
+  if (!s.installed) return "Claude Code isn't installed on this computer. Install it and sign in, or use an API key in Settings.";
+  return 'Claude Code isn\'t signed in. Run "claude" in a terminal and sign in, then try again.';
 }
 
 /** Cheap call to check a key works. */
@@ -101,7 +158,7 @@ type ApiBody = { error?: { type?: string; message?: string; details?: { error_co
 
 /** Turn an Anthropic error into a plain sentence, always keeping Anthropic's own words. */
 export function friendlyError(e: unknown): string {
-  if (e instanceof NoKeyError) return e.message;
+  if (e instanceof NoKeyError || e instanceof CliError) return e.message;
   if (e instanceof Anthropic.APIError) {
     console.error("[claude]", e.status, e.requestID, JSON.stringify(e.error));
     const body = (e.error || {}) as ApiBody;

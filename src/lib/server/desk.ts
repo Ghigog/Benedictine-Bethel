@@ -1,6 +1,7 @@
+import { claudeReady } from "./claude";
 import { DAY_LONG, MONTHS, niceDate, parseYmd, ymd } from "../dates";
 import { Session } from "../schedule";
-import { apiKey, getSettings } from "./settings";
+import { getSettings } from "./settings";
 import { profile } from "./events";
 import { currentPlan } from "./plan";
 
@@ -41,7 +42,7 @@ export function deskData(now = new Date()) {
     next,
     todays,
     upcoming: upcoming.slice(0, 40),
-    hasKey: !!apiKey(),
+    hasKey: claudeReady(),
     courseCount: plan.courses.length,
     settings: s,
   };

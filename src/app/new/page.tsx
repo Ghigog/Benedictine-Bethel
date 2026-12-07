@@ -1,8 +1,9 @@
+import { claudeReady } from "@/lib/server/claude";
 import { Room } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { Drafting } from "@/components/Drafting";
 import { DEPTHS } from "@/lib/server/generate";
-import { apiKey, getSettings } from "@/lib/server/settings";
+import { getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default function NewCourse() {
         </div>
       }
     >
-      <Drafting depths={DEPTHS} weeklyHours={getSettings().weeklyHours} hasKey={!!apiKey()} />
+      <Drafting depths={DEPTHS} weeklyHours={getSettings().weeklyHours} hasKey={claudeReady()} />
     </Room>
   );
 }

@@ -3,13 +3,15 @@ import { getDb } from "./db";
 export type Settings = {
   studyDays: number[]; // 0 = Sunday
   weeklyHours: number;
-  model: string;
+  model: string; // "" = same as Claude Code (API mode falls back to Opus)
+  provider: "cli" | "api";
   activeCourses: string[]; // course folder names, in rotation order; empty = all
   name: string;
   onboarded: boolean;
 };
 
 export const MODELS = [
+  { id: "", label: "Same as Claude Code", note: "Whatever model your Claude Code uses." },
   { id: "claude-opus-5-5", label: "Claude Opus 5.5", note: "The best teacher. Recommended." },
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", note: "Quicker and cheaper." },
   { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", note: "Fastest and cheapest. Lighter lessons." },
@@ -18,7 +20,8 @@ export const MODELS = [
 const DEFAULTS: Settings = {
   studyDays: [1, 3, 6],
   weeklyHours: 4,
-  model: "claude-opus-5-5",
+  model: "",
+  provider: "cli",
   activeCourses: [],
   name: "Dylan",
   onboarded: false,
@@ -64,4 +67,9 @@ export function setSecret(name: string, value: string | null) {
 /** The key saved in Settings wins; BETHEL_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) is the fallback. */
 export function apiKey(): string | null {
   return getSecret("anthropic_api_key") || process.env.BETHEL_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || null;
+}
+
+/** Where Claude calls go: the signed-in Claude Code CLI (default) or an API key. */
+export function provider(): "cli" | "api" {
+  return getSettings().provider === "api" ? "api" : "cli";
 }

@@ -1,0 +1,372 @@
+import Anthropic from "@anthropic-ai/sdk";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { generateJSON, prompt } from "./claude";
+import { getDb } from "./db";
+import { nowTs, record } from "./events";
+import { parseDoc } from "./frontmatter";
+import { safeVaultPath } from "./paths";
+import { safeName } from "./sources";
+import { getCourse, getLesson, readFile, updateLessonField, Verdict, writeFile } from "./vault";
+import { exampleLesson } from "./generate";
+import { XP } from "../game";
+
+/* The Examination Hall. A Viva Voce is a typed conversation:
+   critique and questions first, then one answer at a time with inline feedback
+   (and at most one follow-up per question), the timing audit, then the verdict.
+   The result is written to the vault in the same shape as the Obsidian notes. */
+
+export type Mood = "impressed" | "satisfied" | "unconvinced";
+
+export type VivaQuestion = {
+  title: string;
+  text: string;
+  kind: "stress" | "probe";
+  turns: { ask: string; answer: string; feedback: string; mood: Mood }[];
+  followUp: string | null; // pending follow-up to answer
+};
+
+export type VivaState = {
+  lessonId: string;
+  evidence: string;
+  attachments: { name: string; rel: string; type: string }[];
+  opening: string;
+  precision: string;
+  deviation: string;
+  blindSpot: { title: string; body: string };
+  questions: VivaQuestion[];
+  current: number; // index into questions; == questions.length means timing audit
+  timing: { ask: string; answer: string | null; note: string | null };
+  verdict: Verdict | null;
+  summary: string | null;
+  closing: string | null;
+  xp: number;
+  bonus: boolean;
+  history: Anthropic.Beta.Messages.BetaMessageParam[];
+};
+
+export type VivaRow = { id: string; status: "open" | "done"; state: VivaState };
+
+const MAX_FOLLOWUPS = 2;
+
+const OPEN_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["opening", "precision", "deviation", "questions", "probe", "blindSpotTitle", "blindSpot"],
+  properties: {
+    opening: { type: "string", description: "One or two short spoken sentences to open the exam, in the examiner's voice." },
+    precision: { type: "string", description: "Markdown. Where the execution was technically sound." },
+    deviation: { type: "string", description: "Markdown. Where the student diverged from the protocol; creative insight or fundamental error." },
+    questions: {
+      type: "array",
+      description: "Exactly three stress-test questions.",
+      items: { type: "object", additionalProperties: false, required: ["title", "text"], properties: { title: { type: "string" }, text: { type: "string" } } },
+    },
+    probe: { type: "string", description: "The Socratic probe on the lesson's Practical Logic." },
+    blindSpotTitle: { type: "string" },
+    blindSpot: { type: "string", description: "Markdown. The blind spot and exactly what to review." },
+  },
+};
+
+const GRADE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["feedback", "mood", "followUp"],
+  properties: {
+    feedback: { type: "string", description: "One to three sentences of inline examiner feedback on this answer." },
+    mood: { type: "string", enum: ["impressed", "satisfied", "unconvinced"] },
+    followUp: { type: "string", description: "A short follow-up question if the answer is thin and a follow-up is allowed, else an empty string." },
+  },
+};
+
+const CLOSE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["timingNote", "verdict", "summary", "closing"],
+  properties: {
+    timingNote: { type: "string", description: "One or two sentences on the timing answer, to calibrate future estimates." },
+    verdict: { type: "string", enum: ["Pass with Distinction", "Pass", "Re-examine"] },
+    summary: { type: "string", description: "One or two sentences: the qualitative reason for the mark." },
+    closing: { type: "string", description: "One short spoken line to end the exam, in character." },
+  },
+};
+
+function system() {
+  return `${prompt("viva")}\n\n${prompt("tutor")}`;
+}
+
+function save(id: string, state: VivaState, status: "open" | "done") {
+  const now = nowTs();
+  getDb()
+    .prepare(`INSERT INTO viva_sessions (id, lesson, state, status, created, updated) VALUES (?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET state = excluded.state, status = excluded.status, updated = excluded.updated`)
+    .run(id, state.lessonId, JSON.stringify(state), status, now, now);
+}
+
+export function getViva(id: string): VivaRow | null {
+  const r = getDb().prepare(`SELECT id, status, state FROM viva_sessions WHERE id = ?`).get(id) as { id: string; status: "open" | "done"; state: string } | undefined;
+  return r ? { id: r.id, status: r.status, state: JSON.parse(r.state) } : null;
+}
+
+export function openVivaFor(lessonId: string): VivaRow | null {
+  const r = getDb().prepare(`SELECT id FROM viva_sessions WHERE lesson = ? AND status = 'open' ORDER BY updated DESC LIMIT 1`).get(lessonId) as { id: string } | undefined;
+  return r ? getViva(r.id) : null;
+}
+
+export function abandonViva(id: string) {
+  getDb().prepare(`DELETE FROM viva_sessions WHERE id = ? AND status = 'open'`).run(id);
+}
+
+/** What the student sees: never the hidden conversation history. */
+export function publicState(row: VivaRow) {
+  const { history: _h, ...rest } = row.state;
+  return { id: row.id, status: row.status, ...rest };
+}
+
+function attachmentBlocks(atts: VivaState["attachments"]): Anthropic.Beta.Messages.BetaContentBlockParam[] {
+  const out: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
+  for (const a of atts) {
+    const full = safeVaultPath(a.rel);
+    if (!fs.existsSync(full)) continue;
+    const data = fs.readFileSync(full);
+    if (a.type === "application/pdf") out.push({ type: "document", title: a.name, source: { type: "base64", media_type: "application/pdf", data: data.toString("base64") } });
+    else if (/^image\/(png|jpeg|gif|webp)$/.test(a.type))
+      out.push({ type: "image", source: { type: "base64", media_type: a.type as "image/png" | "image/jpeg" | "image/gif" | "image/webp", data: data.toString("base64") } });
+    else if (/^text\//.test(a.type) || /\.(md|txt)$/i.test(a.name)) out.push({ type: "document", title: a.name, source: { type: "text", media_type: "text/plain", data: data.toString("utf8") } });
+  }
+  return out;
+}
+
+/** Store evidence files next to the course, in the vault, so they export with it. */
+export function saveEvidence(course: string, files: { name: string; type: string; data: Buffer }[]): VivaState["attachments"] {
+  const dir = `07_Evidence/${safeName(course)}`;
+  fs.mkdirSync(safeVaultPath(dir), { recursive: true });
+  return files.map((f) => {
+    const name = `${Date.now()}-${safeName(f.name)}`;
+    fs.writeFileSync(safeVaultPath(`${dir}/${name}`), f.data);
+    return { name: f.name, rel: `${dir}/${name}`, type: f.type };
+  });
+}
+
+export async function startViva(lessonId: string, evidence: string, attachments: VivaState["attachments"]): Promise<VivaRow> {
+  const found = getLesson(lessonId);
+  if (!found) throw new Error("Lesson not found.");
+  const { lesson, course } = found;
+  const lessonText = parseDoc(readFile(lesson.path)).body;
+  const ex = exampleLesson();
+  const first: Anthropic.Beta.Messages.BetaContentBlockParam[] = [
+    ...(ex?.viva ? [{ type: "text" as const, text: `<example_viva note="a finished Viva Voce from another lesson; match its rigour, not its content">\n${ex.viva}\n</example_viva>` }] : []),
+    { type: "text", text: `<lesson course="${course.name}" module="${lesson.numeral}" number="${lesson.number}" estimate_hours="${lesson.hours}">\n${lessonText}\n</lesson>` },
+    ...attachmentBlocks(attachments),
+    {
+      type: "text",
+      text: `<evidence_of_work>\n${evidence || "(The student attached files instead of writing a summary.)"}\n</evidence_of_work>\n\nBegin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot.`,
+    },
+  ];
+  const r = await generateJSON<{ opening: string; precision: string; deviation: string; questions: { title: string; text: string }[]; probe: string; blindSpotTitle: string; blindSpot: string }>({
+    system: system(),
+    content: first,
+    schema: OPEN_SCHEMA,
+    effort: "high",
+    maxTokens: 16000,
+  });
+  const questions: VivaQuestion[] = [
+    ...r.questions.slice(0, 3).map((q) => ({ title: q.title.replace(/[:.]\s*$/, ""), text: q.text, kind: "stress" as const, turns: [], followUp: null })),
+    { title: "Socratic Probe (Practical Logic)", text: r.probe, kind: "probe", turns: [], followUp: null },
+  ];
+  const state: VivaState = {
+    lessonId,
+    evidence,
+    attachments,
+    opening: r.opening,
+    precision: r.precision,
+    deviation: r.deviation,
+    blindSpot: { title: r.blindSpotTitle, body: r.blindSpot },
+    questions,
+    current: 0,
+    timing: {
+      ask: `How did your actual time compare to the ${lesson.hours}-hour estimate? If it took much longer, was the friction the apparatus (tools) or the conceptual load (theory)?`,
+      answer: null,
+      note: null,
+    },
+    verdict: null,
+    summary: null,
+    closing: null,
+    xp: 0,
+    bonus: false,
+    history: [
+      { role: "user", content: first },
+      { role: "assistant", content: [{ type: "text", text: JSON.stringify(r) }] },
+    ],
+  };
+  const id = crypto.randomUUID();
+  save(id, state, "open");
+  return { id, status: "open", state };
+}
+
+export async function answerViva(id: string, answer: string): Promise<VivaRow> {
+  const row = getViva(id);
+  if (!row) throw new Error("This Viva Voce has expired. Start it again.");
+  if (row.status === "done") return row;
+  const s = row.state;
+  const text = answer.trim();
+  if (!text) throw new Error("Type an answer first.");
+
+  if (s.current < s.questions.length) {
+    const q = s.questions[s.current];
+    const ask = q.followUp || q.text;
+    const followUpsSoFar = s.questions.reduce((a, x) => a + Math.max(0, x.turns.length - 1), 0);
+    const allow = !q.followUp && q.turns.length === 0 && followUpsSoFar < MAX_FOLLOWUPS;
+    const user = `Question ${s.current + 1}${q.followUp ? " (follow-up)" : ""}: ${ask}\n\nThe student's answer:\n${text}\n\nGrade this answer. ${allow ? "If it is thin or misses the mechanism, you may ask one short follow-up." : "No follow-up this time: leave followUp empty."}`;
+    const g = await generateJSON<{ feedback: string; mood: Mood; followUp: string }>({
+      system: system(),
+      history: s.history,
+      content: [{ type: "text", text: user }],
+      schema: GRADE_SCHEMA,
+      effort: "medium",
+      maxTokens: 4000,
+    });
+    s.history.push({ role: "user", content: [{ type: "text", text: user }] }, { role: "assistant", content: [{ type: "text", text: JSON.stringify(g) }] });
+    q.turns.push({ ask, answer: text, feedback: g.feedback, mood: g.mood });
+    q.followUp = allow && g.followUp.trim() ? g.followUp.trim() : null;
+    if (!q.followUp) s.current++;
+    save(id, s, "open");
+    return { id, status: "open", state: s };
+  }
+
+  // timing audit, then the verdict
+  s.timing.answer = text;
+  const user = `Timing audit. ${s.timing.ask}\n\nThe student's answer:\n${text}\n\nNow give the timing note and the Final Verdict for the whole examination.`;
+  const c = await generateJSON<{ timingNote: string; verdict: Verdict; summary: string; closing: string }>({
+    system: system(),
+    history: s.history,
+    content: [{ type: "text", text: user }],
+    schema: CLOSE_SCHEMA,
+    effort: "high",
+    maxTokens: 4000,
+  });
+  s.history.push({ role: "user", content: [{ type: "text", text: user }] }, { role: "assistant", content: [{ type: "text", text: JSON.stringify(c) }] });
+  s.timing.note = c.timingNote;
+  s.verdict = c.verdict;
+  s.summary = c.summary;
+  s.closing = c.closing;
+  finishViva(s);
+  save(id, s, "done");
+  return { id, status: "done", state: s };
+}
+
+function indent(text: string, tabs: number): string {
+  const pad = "\t".repeat(tabs);
+  return text.trim().split(/\r?\n/).map((l, i) => (i === 0 ? l : l.trim() ? pad + "  " + l : "")).join("\n");
+}
+
+/** Render the Viva Voce note in the vault's own shape (see 01_Templates/Viva Voce Template.md). */
+export function vivaMarkdown(s: VivaState): string {
+  const qs = s.questions
+    .map((q, i) => {
+      const lines = [`${i + 1}. **${q.title}:** ${indent(q.text, 1)}`];
+      q.turns.forEach((t, k) => {
+        if (k === 0) {
+          lines.push(`\t1. ${indent(t.answer, 2)}`);
+          lines.push(`\t\t- ==**Examiner:** ${t.feedback.replace(/\s*\n\s*/g, " ")}==`);
+        } else {
+          lines.push(`\t2. **Follow-up:** ${indent(t.ask, 2)}`);
+          lines.push(`\t\t1. ${indent(t.answer, 3)}`);
+          lines.push(`\t\t\t- ==**Examiner:** ${t.feedback.replace(/\s*\n\s*/g, " ")}==`);
+        }
+      });
+      return lines.join("\n");
+    })
+    .join("\n\n");
+  const quote = (t: string) => t.trim().split(/\r?\n/).map((l) => `> ${l}`).join("\n");
+  return `# Final Verdict
+
+> [!quote] ${s.verdict}
+> *${(s.summary || "").replace(/\s*\n\s*/g, " ")}*
+
+---
+
+# Academic Critique
+
+### Precision
+
+${s.precision.trim()}
+
+### Deviation
+
+${s.deviation.trim()}
+
+---
+
+# Questions
+
+> [!warning] Stress-Test Questions
+> These questions are designed to force manipulation of variables in your mental model.
+
+${qs}
+
+---
+
+# Blind Spot
+
+> [!tip] Review Before Moving On
+> **${s.blindSpot.title}**
+
+${s.blindSpot.body.trim()}
+
+---
+
+# Reflective Timing Audit
+
+> [!question] For Your Records
+> ${s.timing.ask}
+
+${(s.timing.answer || "").trim()}
+
+==**Examiner's Note:** ${(s.timing.note || "").replace(/\s*\n\s*/g, " ")}==
+
+---
+
+> [!abstract]- Evidence of Work
+${quote(s.evidence || "(attached files)")}${s.attachments.length ? `\n>\n${s.attachments.map((a) => `> - ${a.name}`).join("\n")}` : ""}
+`;
+}
+
+/** Write the note, check the lesson off on a pass, and pay out XP. */
+function finishViva(s: VivaState) {
+  const found = getLesson(s.lessonId);
+  if (!found) return;
+  const { lesson, course, module } = found;
+  const dir = path.posix.dirname(lesson.path);
+  const rel = `${dir}/Lesson ${lesson.number} - Viva Voce.md`;
+  // keep earlier attempts instead of overwriting them
+  try {
+    const prev = readFile(rel);
+    let n = 1;
+    while (fs.existsSync(safeVaultPath(`${dir}/Lesson ${lesson.number} - Viva Voce (attempt ${n}).md`))) n++;
+    writeFile(`${dir}/Lesson ${lesson.number} - Viva Voce (attempt ${n}).md`, prev);
+  } catch {
+    /* first attempt */
+  }
+  writeFile(rel, vivaMarkdown(s));
+
+  const passed = s.verdict !== "Re-examine";
+  const xp = s.verdict === "Pass with Distinction" ? XP.distinction : s.verdict === "Pass" ? XP.pass : 30;
+  const r = record("viva", { course: course.name, lesson: lesson.id, xp, meta: { verdict: s.verdict } });
+  s.xp = r.xp;
+  s.bonus = r.bonus;
+  if (!passed) return;
+  updateLessonField(lesson, "completed", true);
+  const fresh = getCourse(course.slug)!;
+  const mod = fresh.modules.find((m) => m.number === module.number)!;
+  if (mod.lessons.length && mod.lessons.every((l) => l.completed)) {
+    record("module", { course: course.name, xp: XP.module, meta: { module: mod.number } });
+    s.xp += XP.module;
+    const known = fresh.modules.filter((m) => m.lessons.length);
+    if (known.length === fresh.modules.length && known.every((m) => m.lessons.every((l) => l.completed))) {
+      record("course", { course: course.name, xp: XP.course });
+      s.xp += XP.course;
+    }
+  }
+}

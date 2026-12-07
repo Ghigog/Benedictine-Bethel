@@ -1,0 +1,142 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Room, CourseCover } from "@/components/Room";
+import { Mascot } from "@/components/Mascot";
+import { UnlockModule } from "@/components/UnlockModule";
+import { getCourse, courseProgress, readFile } from "@/lib/server/vault";
+import { lessonStage, Stage } from "@/lib/server/plan";
+import { currentPlan } from "@/lib/server/plan";
+import { allEvents } from "@/lib/server/events";
+import { apiKey } from "@/lib/server/settings";
+import { parseDoc } from "@/lib/server/frontmatter";
+import { renderMarkdown } from "@/lib/markdown";
+import { assetUrlFor } from "@/lib/server/assets";
+import { niceDate } from "@/lib/dates";
+
+export const dynamic = "force-dynamic";
+
+const STAGE: Record<Stage, { label: string; cls: string }> = {
+  read: { label: "To read", cls: "" },
+  exercise: { label: "Exercise", cls: "blue" },
+  viva: { label: "Viva Voce", cls: "blue" },
+  done: { label: "Passed", cls: "gold" },
+};
+
+export default async function CoursePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ unlock?: string }> }) {
+  const { slug } = await params;
+  const { unlock } = await searchParams;
+  const course = getCourse(slug);
+  if (!course) notFound();
+  const events = allEvents();
+  const p = courseProgress(course);
+  const plan = currentPlan();
+  const hasKey = !!apiKey();
+  const firstLocked = course.modules.find((m) => !m.lessons.length);
+  const want = Number(unlock) || null;
+  const syllabus = course.syllabusPath ? renderMarkdown(parseDoc(readFile(course.syllabusPath)).body, { assetUrl: assetUrlFor }) : null;
+  const finish = plan.finish[`course:${course.slug}`];
+
+  return (
+    <Room
+      name="The Library"
+      doodles="library"
+      top={
+        <>
+          <div className="row">
+            <CourseCover color={course.color} icon={course.icon} size={64} />
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="kicker"><Link href="/library">Library</Link> · Course</div>
+              <div className="title-l" style={{ fontSize: 24 }}>{course.name}</div>
+              <div className="lbl">{p.done} of {p.total} lessons passed{course.totalHours ? ` · ${course.totalHours} hours` : ""}</div>
+            </div>
+            <Mascot kind="worm" size={78} className="hide-phone" />
+          </div>
+          <div className="path" aria-label="Module progress">
+            {course.modules.map((m, i) => {
+              const done = m.lessons.length > 0 && m.lessons.every((l) => l.completed);
+              const now = !done && (m.lessons.length > 0 ? m.lessons.some((l) => !l.completed) : m === firstLocked) && !course.modules.slice(0, i).some((x) => x.lessons.some((l) => !l.completed));
+              return (
+                <span key={m.number} style={{ display: "contents" }}>
+                  {i > 0 && <span className={`trk ${done ? "done" : ""}`} />}
+                  <span className={`stn ${done ? "done" : now ? "now" : ""}`} title={`Module ${m.numeral}: ${m.title}`}>{m.numeral}</span>
+                </span>
+              );
+            })}
+            {course.capstone && (
+              <>
+                <span className="trk" />
+                <span className="stn cap" title="Capstone">★</span>
+              </>
+            )}
+          </div>
+          <div className="lbl">{finish ? `At your pace, the unlocked lessons are done by ${niceDate(finish)}.` : p.total ? "Every unlocked lesson is done." : "Unlock Module I to begin."}</div>
+        </>
+      }
+    >
+      <div className="stack">
+        {course.modules.map((m, i) => {
+          const done = m.lessons.length > 0 && m.lessons.every((l) => l.completed);
+          const open = want === m.number || (!want && m.lessons.some((l) => !l.completed));
+          return (
+            <details key={m.number} className="module enter" open={open} style={{ "--sd": `${0.04 * i}s` } as React.CSSProperties}>
+              <summary>
+                <span className={`mnum ${done ? "done" : ""}`}>{m.numeral}</span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <b style={{ display: "block" }}>{m.title}</b>
+                  <span className="lbl">{m.subtitle || (m.lessons.length ? `${m.lessons.length} lessons` : "Not yet written")}</span>
+                </span>
+                {m.lessons.length ? <span className="pill">{m.lessons.filter((l) => l.completed).length}/{m.lessons.length}</span> : <span className="pill">Locked</span>}
+              </summary>
+              {m.lessons.length > 0 ? (
+                <div>
+                  {m.lessons.map((l) => {
+                    const st = lessonStage(l, events);
+                    return (
+                      <Link key={l.id} href={st === "viva" ? `/viva/${l.id}` : `/lesson/${l.id}`} className="lrow">
+                        <span className={`stn ${st === "done" ? "done" : ""}`} style={{ width: 22, height: 22, fontSize: 11 }}>{st === "done" ? "✓" : l.number}</span>
+                        <span className="grow" style={{ minWidth: 0 }}>
+                          <b style={{ fontSize: 15 }}>{l.title}</b>
+                          <span className="lbl" style={{ display: "block" }}>
+                            {l.hours} h{l.verdict ? ` · ${l.verdict}` : plan.finish[l.id] ? ` · by ${niceDate(plan.finish[l.id])}` : ""}
+                          </span>
+                        </span>
+                        <span className={`pill ${STAGE[st].cls}`}>{STAGE[st].label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="pad stack">
+                  {m.anchor && <p className="lbl" style={{ margin: 0 }}><b>Anchor.</b> {m.anchor}</p>}
+                  {m.challenge && <p className="lbl" style={{ margin: 0 }}><b>Challenge.</b> {m.challenge}</p>}
+                  {m === firstLocked ? (
+                    <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey={hasKey} auto={want === m.number} />
+                  ) : (
+                    <p className="lbl" style={{ margin: 0 }}>Opens after Module {firstLocked?.numeral}.</p>
+                  )}
+                </div>
+              )}
+            </details>
+          );
+        })}
+
+        {course.capstone && (
+          <div className="panel pad enter">
+            <div className="kicker">Capstone</div>
+            <div className="prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(course.capstone) }} />
+          </div>
+        )}
+
+        {syllabus && (
+          <details className="module">
+            <summary>
+              <span className="mnum">§</span>
+              <b className="grow">The Grand Syllabus</b>
+            </summary>
+            <div className="pad prose" dangerouslySetInnerHTML={{ __html: syllabus }} />
+          </details>
+        )}
+      </div>
+    </Room>
+  );
+}

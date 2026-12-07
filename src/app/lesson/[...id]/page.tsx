@@ -1,3 +1,4 @@
+import { claudeReady } from "@/lib/server/claude";
 import { notFound } from "next/navigation";
 import { Room } from "@/components/Room";
 import { Reader } from "@/components/Reader";
@@ -7,7 +8,6 @@ import { renderMarkdown, splitExercises } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { lessonStage } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
-import { apiKey } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +57,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
         stage={stage}
         main={r(main)}
         exercises={exercises.map((e) => ({ title: e.title, html: r(e.md) }))}
-        hasKey={!!apiKey()}
+        hasKey={claudeReady()}
         nextLesson={nextLesson ? { id: nextLesson.id, title: nextLesson.title } : null}
         vivaDone={!!lesson.vivaPath}
       />

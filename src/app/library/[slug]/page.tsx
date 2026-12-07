@@ -1,3 +1,4 @@
+import { claudeReady } from "@/lib/server/claude";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
@@ -7,7 +8,6 @@ import { getCourse, courseProgress, readFile } from "@/lib/server/vault";
 import { lessonStage, Stage } from "@/lib/server/plan";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
-import { apiKey } from "@/lib/server/settings";
 import { parseDoc } from "@/lib/server/frontmatter";
 import { renderMarkdown } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
@@ -30,7 +30,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const events = allEvents();
   const p = courseProgress(course);
   const plan = currentPlan();
-  const hasKey = !!apiKey();
+  const hasKey = claudeReady();
   const firstLocked = course.modules.find((m) => !m.lessons.length);
   const want = Number(unlock) || null;
   const syllabus = course.syllabusPath ? renderMarkdown(parseDoc(readFile(course.syllabusPath)).body, { assetUrl: assetUrlFor }) : null;

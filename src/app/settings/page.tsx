@@ -1,8 +1,9 @@
 import { Room } from "@/components/Room";
 import { Crest } from "@/components/Shell";
 import { Rhythm } from "@/components/Rhythm";
-import { Appearance, ClaudeSetup, ImportPanel, ModelPick, NameField, SignOut } from "@/components/SettingsPanels";
-import { getSecret, getSettings, MODELS } from "@/lib/server/settings";
+import { Appearance, ClaudeConnect, ImportPanel, ModelPick, NameField, SignOut } from "@/components/SettingsPanels";
+import { getSecret, getSettings, MODELS, provider } from "@/lib/server/settings";
+import { cliStatus } from "@/lib/server/cli";
 import { authEnabled } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default function SettingsPage() {
       }
     >
       <Section id="claude" title="Claude">
-        <ClaudeSetup status={fromEnv || !!stored} hint={hint} fromEnv={fromEnv} />
+        <ClaudeConnect provider={provider()} cli={cliStatus()} apiStatus={fromEnv || !!stored} hint={hint} fromEnv={fromEnv} />
         <div className="dayhead">Model</div>
         <ModelPick models={MODELS} value={s.model} />
       </Section>

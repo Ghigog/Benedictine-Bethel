@@ -240,3 +240,59 @@ function ImportNote({ r, showNext }: { r: ImportResult; showNext: boolean }) {
     </div>
   );
 }
+
+type CliState = { installed: boolean; loggedIn: boolean; account?: string; version?: string; message?: string };
+
+/** Choose how the app talks to Claude: the signed-in Claude Code CLI (your plan) or an API key. */
+export function ClaudeConnect({ provider, cli, apiStatus, hint, fromEnv }: { provider: "cli" | "api"; cli: CliState; apiStatus: boolean; hint?: string | null; fromEnv?: boolean }) {
+  const router = useRouter();
+  const [p, setP] = useState(provider);
+  const [s, setS] = useState(cli);
+  const [busy, setBusy] = useState(false);
+
+  async function pick(next: "cli" | "api") {
+    setP(next);
+    play("tap");
+    await api("/api/settings", "POST", { provider: next });
+    router.refresh();
+  }
+  async function recheck() {
+    setBusy(true);
+    try {
+      const r = await api<CliState>("/api/settings/cli", "POST");
+      setS(r);
+      play(r.loggedIn ? "correct" : "notyet");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="seg">
+        <button className={p === "cli" ? "on" : ""} onClick={() => pick("cli")}>Claude Code</button>
+        <button className={p === "api" ? "on" : ""} onClick={() => pick("api")}>API key</button>
+      </div>
+      {p === "api" ? (
+        <ClaudeSetup status={apiStatus} hint={hint} fromEnv={fromEnv} />
+      ) : s.loggedIn ? (
+        <div className="note" style={{ borderColor: "#9ed9b5", background: "var(--green-soft)" }}>
+          <b style={{ color: "var(--green)" }}>Claude Code is connected.</b> Courses, exercises and the Examiner run on your Claude plan{s.account ? ` (${s.account})` : ""}. No API key needed.
+        </div>
+      ) : (
+        <div className="stack">
+          <div className="note">
+            {s.installed ? (
+              <>Claude Code is installed but not signed in. In a terminal on this computer, run <code>claude</code> and sign in with your Claude account.</>
+            ) : (
+              <>Claude Code isn't installed on the computer running this app. Install it with <code>npm install -g @anthropic-ai/claude-code</code>, then run <code>claude</code> and sign in.</>
+            )}
+            {s.message ? <div className="lbl" style={{ marginTop: 6 }}>{s.message}</div> : null}
+          </div>
+          <button className="btn small alt" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={recheck}>{busy ? "Checking…" : "Check again"}</button>
+        </div>
+      )}
+    </div>
+  );
+}

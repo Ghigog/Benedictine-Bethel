@@ -26,7 +26,7 @@ export default async function NewCourse() {
           <Mascot kind="compass" size={110} />
           <div className="grow">
             <div className="title-l">Draft a course</div>
-            <div className="lbl">Name a subject, pick the books to learn from, and Compass draws up a Grand Syllabus: modules, anchors, challenges and a capstone.</div>
+            <div className="lbl">Name a subject and Compass draws up a Grand Syllabus: modules, a reading list, challenges and a capstone.</div>
           </div>
         </div>
       }

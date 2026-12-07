@@ -28,7 +28,7 @@ Everything Claude writes is stored as Markdown in the same shape as an Obsidian 
 ```bash
 npm install
 cp .env.example .env.local              # optional: APP_PASSWORD, BETHEL_ANTHROPIC_API_KEY, SOURCES_REPO
-npm run import-books -- ../my-library     # file the PDFs and EPUBs in a local folder (or use Settings)
+npm run import-books -- ../my-library     # optional: file your own PDFs and EPUBs (or use Settings)
 npm run dev                      # http://localhost:3000
 ```
 

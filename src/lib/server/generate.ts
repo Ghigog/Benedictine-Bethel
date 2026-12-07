@@ -60,7 +60,7 @@ export async function draftSyllabus(opts: { subject: string; depth: Depth; weekl
         type: "text",
         text:
           `Subject: ${name}\nDepth: ${d.label}, ${d.modules} (${d.hint}).\nThe student can study about ${opts.weeklyHours} hours a week.\n` +
-          (picked.length ? `The student supplied ${picked.length} source file(s), attached above. Build the reading list and references around them first.\n` : "") +
+          (picked.length ? `The student supplied ${picked.length} source file(s), attached above. Build the reading list and references around them first.\n` : "The student brought no books. Choose the reading list yourself.\n") +
           `Write the Grand Syllabus now.`,
       },
     ],

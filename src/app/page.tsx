@@ -62,7 +62,7 @@ export default function Desk() {
       ) : (
         <div className="panel pad enter">
           <div className="title-l">{d.courseCount ? "Every lesson is done." : "Every university starts with one course."}</div>
-          <p className="lbl">{d.courseCount ? "Unlock the next module from the Library, or draft a new course." : "Bring your sources to the Drafting Table and Compass will turn them into a course."}</p>
+          <p className="lbl">{d.courseCount ? "Unlock the next module from the Library, or draft a new course." : "Name a subject at the Drafting Table and Compass will draw up the course and its reading list."}</p>
         </div>
       )}
 

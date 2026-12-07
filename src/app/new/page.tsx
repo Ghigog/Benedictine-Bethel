@@ -2,13 +2,19 @@ import { Room } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { Drafting } from "@/components/Drafting";
 import { DEPTHS } from "@/lib/server/generate";
-import { listSources, UNSORTED } from "@/lib/server/sources";
+import { listSources } from "@/lib/server/sources";
+import { listCourses } from "@/lib/server/vault";
 import { apiKey, getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 
 export default function NewCourse() {
-  const sources = listSources(UNSORTED).map((s) => ({ name: s.name, rel: s.rel, kind: s.kind }));
+  // sources not yet given to a course
+  const taken = new Set(listCourses().map((c) => c.name));
+  const sources = listSources()
+    .filter((s) => !taken.has(s.course))
+    .map((s) => ({ name: s.name, rel: s.rel, kind: s.kind, drawer: s.course }))
+    .sort((a, b) => a.drawer.localeCompare(b.drawer) || a.name.localeCompare(b.name));
   return (
     <Room
       name="The Drafting Table"

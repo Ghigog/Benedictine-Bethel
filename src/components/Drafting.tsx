@@ -8,9 +8,10 @@ import { useReward } from "./Reward";
 import { UnlockModule } from "./UnlockModule";
 
 type Depths = Record<string, { label: string; modules: string; hint: string }>;
+type Src = { name: string; rel: string; kind: string; drawer: string };
 type Made = { slug: string; name: string; modules: { number: number; numeral: string; title: string; subtitle: string }[]; totalHours: number | null };
 
-export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { depths: Depths; sources: { name: string; rel: string; kind: string }[]; weeklyHours: number; hasKey: boolean }) {
+export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { depths: Depths; sources: Src[]; weeklyHours: number; hasKey: boolean }) {
   const [subject, setSubject] = useState("");
   const [depth, setDepth] = useState("standard");
   const [sources, setSources] = useState(initial);
@@ -28,7 +29,7 @@ export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { de
     [...files].forEach((x) => f.append("files", x));
     try {
       const r = await api<{ saved: { name: string; rel: string; kind: string }[] }>("/api/sources", "POST", f);
-      setSources((s) => [...r.saved, ...s]);
+      setSources((s) => [...r.saved.map((x) => ({ ...x, drawer: "Unsorted" })), ...s]);
       setPicked((p) => new Set([...p, ...r.saved.map((x) => x.rel)]));
       play("clunk");
     } catch (e) {
@@ -101,21 +102,45 @@ export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { de
             </div>
           </div>
           <div className="field">
-            <span className="lbl">Sources Claude should build from (optional)</span>
-            {sources.length > 0 && (
-              <div className="chips">
-                {sources.map((s) => (
-                  <button
-                    key={s.rel}
-                    className={`chip ${picked.has(s.rel) ? "on" : ""}`}
-                    aria-pressed={picked.has(s.rel)}
-                    onClick={() => setPicked((p) => { const n = new Set(p); if (n.has(s.rel)) n.delete(s.rel); else n.add(s.rel); return n; })}
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <span className="lbl">Sources to build from{picked.size ? `: ${picked.size} chosen` : ""}. Picking a whole drawer names the course after it.</span>
+            {[...new Set(sources.map((x) => x.drawer))].map((d) => {
+              const inDrawer = sources.filter((x) => x.drawer === d);
+              const all = inDrawer.every((x) => picked.has(x.rel));
+              return (
+                <div key={d} className="panel pad stack" style={{ gap: 8 }}>
+                  <div className="row" style={{ justifyContent: "space-between" }}>
+                    <b>{d} <span className="muted">{inDrawer.length}</span></b>
+                    <button
+                      className={`chip ${all ? "on" : ""}`}
+                      aria-pressed={all}
+                      onClick={() => {
+                        setPicked((p) => {
+                          const n = new Set(p);
+                          inDrawer.forEach((x) => (all ? n.delete(x.rel) : n.add(x.rel)));
+                          return n;
+                        });
+                        if (!all && !subject.trim() && d !== "Unsorted") setSubject(d);
+                        play("tap");
+                      }}
+                    >
+                      {all ? "Using all" : "Use all"}
+                    </button>
+                  </div>
+                  <div className="chips">
+                    {inDrawer.map((x) => (
+                      <button
+                        key={x.rel}
+                        className={`chip ${picked.has(x.rel) ? "on" : ""}`}
+                        aria-pressed={picked.has(x.rel)}
+                        onClick={() => setPicked((p) => { const n = new Set(p); if (n.has(x.rel)) n.delete(x.rel); else n.add(x.rel); return n; })}
+                      >
+                        {x.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
             <label className="drop" style={{ cursor: "pointer", padding: 12 }}>
               <input type="file" multiple accept=".pdf,.md,.markdown,.txt" hidden onChange={(e) => e.target.files && upload(e.target.files)} />
               Add a PDF or notes

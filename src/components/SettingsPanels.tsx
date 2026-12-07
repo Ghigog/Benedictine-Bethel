@@ -61,7 +61,7 @@ export function ClaudeSetup({ status, hint, fromEnv, onDone }: { status: boolean
         <li>Paste it here. It's stored on your own server and never shown again.</li>
       </ol>
       <div className="row">
-        <input className="input grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API key" />
+        <input className="input grow secret" type="text" name="claude-api-key" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API key" />
         <button className="btn" style={{ width: "auto", padding: "0 18px" }} disabled={busy || key.trim().length < 20} onClick={test}>{busy ? "Testing…" : "Connect"}</button>
       </div>
       {err && <div className="note err">{err}</div>}
@@ -147,7 +147,7 @@ export function NameField({ value }: { value: string }) {
   return (
     <label className="field">
       <span className="lbl">What should the porter call you?</span>
-      <input className="input" value={v} maxLength={40} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() && api("/api/settings", "POST", { name: v })} />
+      <input className="input" name="display-name" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={v} maxLength={40} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() && api("/api/settings", "POST", { name: v })} />
     </label>
   );
 }
@@ -183,11 +183,11 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
     <div className="stack">
       <div className="field">
         <span className="lbl">From GitHub (owner/repository)</span>
-        <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
+        <input className="input" name="github-repo" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
         <span className="lbl">A repo with your books. I bring in every PDF and EPUB and leave everything else.</span>
         <div className="row2">
-          <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch (default)" aria-label="Branch, leave empty for the default branch" />
-          <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
+          <input className="input" name="github-branch" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch (default)" aria-label="Branch, leave empty for the default branch" />
+          <input className="input secret" type="text" name="github-token" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
         </div>
         <button className="btn" disabled={busy || !repo.trim()} onClick={() => run({ repo, branch, token: token || undefined })}>{busy ? "Importing…" : "Import from GitHub"}</button>
       </div>

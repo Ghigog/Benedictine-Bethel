@@ -61,6 +61,7 @@ export function setSecret(name: string, value: string | null) {
       .run(`secret:${name}`, value);
 }
 
+/** The key saved in Settings wins; BETHEL_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) is the fallback. */
 export function apiKey(): string | null {
-  return process.env.ANTHROPIC_API_KEY || getSecret("anthropic_api_key");
+  return getSecret("anthropic_api_key") || process.env.BETHEL_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || null;
 }

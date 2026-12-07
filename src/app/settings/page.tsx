@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default function SettingsPage() {
   const s = getSettings();
   const stored = getSecret("anthropic_api_key");
-  const fromEnv = !!process.env.ANTHROPIC_API_KEY;
+  const fromEnv = !stored && !!(process.env.BETHEL_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY);
   const hint = stored ? `${stored.slice(0, 10)}…${stored.slice(-4)}` : null;
   return (
     <Room

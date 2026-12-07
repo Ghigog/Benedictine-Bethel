@@ -14,7 +14,9 @@ type Content = Anthropic.Beta.Messages.BetaContentBlockParam[];
 
 export function client(key = apiKey()): Anthropic {
   if (!key) throw new NoKeyError();
-  return new Anthropic({ apiKey: key, maxRetries: 2, timeout: 15 * 60 * 1000 });
+  // Always talk to Anthropic's API. ANTHROPIC_BASE_URL in the shell (often pointing at a local
+  // model server for other tools) is ignored on purpose; BETHEL_API_BASE_URL overrides it if needed.
+  return new Anthropic({ apiKey: key, authToken: null, baseURL: process.env.BETHEL_API_BASE_URL || "https://api.anthropic.com", maxRetries: 2, timeout: 15 * 60 * 1000 });
 }
 
 function model(): string {
@@ -83,7 +85,7 @@ export async function streamMarkdown(opts: { system: string; content: Content; e
 /** Cheap call to check a key works. */
 export async function testKey(key: string): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    await client(key).models.retrieve("claude-haiku-5-5");
+    await client(key).models.list({ limit: 1 });
     return { ok: true };
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return { ok: false, message: "That key was not accepted. Check you copied all of it." };

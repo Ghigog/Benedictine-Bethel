@@ -27,12 +27,12 @@ Everything Claude writes goes into the vault in the same shape as the existing n
 
 ```bash
 npm install
-cp .env.example .env.local              # optional: APP_PASSWORD, ANTHROPIC_API_KEY, VAULT_REPO
+cp .env.example .env.local              # optional: APP_PASSWORD, BETHEL_ANTHROPIC_API_KEY, VAULT_REPO
 npm run import-vault -- ../my-vault      # copy a local vault in (or use Settings > Import)
 npm run dev                      # http://localhost:3000
 ```
 
-Without a Claude key you can read everything and track progress. Writing exercises, unlocking modules, drafting courses and the Viva Voce need a key: add it in Settings (guided) or set `ANTHROPIC_API_KEY`.
+Without a Claude key you can read everything and track progress. Writing exercises, unlocking modules, drafting courses and the Viva Voce need a key: add it in Settings (guided) or set `BETHEL_ANTHROPIC_API_KEY`. The app always talks to api.anthropic.com, whatever `ANTHROPIC_BASE_URL` your shell has for other tools.
 
 ## Data
 

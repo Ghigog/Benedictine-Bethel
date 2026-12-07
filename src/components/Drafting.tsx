@@ -1,20 +1,23 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, streamPost } from "@/lib/client/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { play } from "@/lib/client/sound";
 import { useReward } from "./Reward";
 import { UnlockModule } from "./UnlockModule";
+import { ImportPanel } from "./SettingsPanels";
 
 type Depths = Record<string, { label: string; modules: string; hint: string }>;
 type Src = { name: string; rel: string; kind: string; drawer: string; title: string; author: string | null };
 type Made = { slug: string; name: string; modules: { number: number; numeral: string; title: string; subtitle: string }[]; totalHours: number | null };
 
-export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { depths: Depths; sources: Src[]; weeklyHours: number; hasKey: boolean }) {
+export function Drafting({ depths, sources: initial, weeklyHours, hasKey, booksRepo = "" }: { depths: Depths; sources: Src[]; weeklyHours: number; hasKey: boolean; booksRepo?: string }) {
   const [subject, setSubject] = useState("");
   const [depth, setDepth] = useState("standard");
   const [sources, setSources] = useState(initial);
+  // a GitHub import refreshes the page: pick up the new books
+  useEffect(() => setSources(initial), [initial]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [text, setText] = useState<string | null>(null);
   const [made, setMade] = useState<Made | null>(null);
@@ -133,12 +136,21 @@ export function Drafting({ depths, sources: initial, weeklyHours, hasKey }: { de
                   </button>
                 );
               })}
-              {!sources.length && <p className="lbl" style={{ margin: 0 }}>No books yet. Add one below, or bring in a repo of books from Settings.</p>}
+              {!sources.length && <p className="lbl" style={{ margin: 0 }}>No books yet. Add one below, or bring them in from GitHub.</p>}
             </div>
             <label className="drop" style={{ cursor: "pointer", padding: 12 }}>
               <input type="file" multiple accept=".pdf,.epub,application/pdf,application/epub+zip" hidden onChange={(e) => e.target.files && upload(e.target.files)} />
               Add a book (PDF or EPUB)
             </label>
+            <details className="module" open={!sources.length}>
+              <summary>
+                <span className="mnum">⇣</span>
+                <b className="grow">Bring in books from GitHub</b>
+              </summary>
+              <div className="pad">
+                <ImportPanel defaultRepo={booksRepo} showNext={false} />
+              </div>
+            </details>
           </div>
           <button className="btn" disabled={busy || subject.trim().length < 2} onClick={draft}>Draw up the syllabus</button>
         </>

@@ -234,7 +234,7 @@ function ImportNote({ r, showNext }: { r: ImportResult; showNext: boolean }) {
     <div className="note warm stack" style={{ gap: 8 }}>
       <span>
         <b>{r.books} book{r.books === 1 ? "" : "s"} on your shelf</b>: {shown}
-        {r.books > 3 ? ` and ${r.books - 3} more` : ""}. Ready to found a course from them?
+        {r.books > 3 ? ` and ${r.books - 3} more` : ""}. Pick them at the Drafting Table whenever you like.
       </span>
       {showNext && <a className="btn small" href="/new" style={{ alignSelf: "flex-start" }}>Go to the Drafting Table</a>}
     </div>

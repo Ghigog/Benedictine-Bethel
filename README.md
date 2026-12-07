@@ -1,8 +1,8 @@
 # Benedictine Bethel
 
-A study app for a self-directed university. Your courses live in a plain Markdown vault (the Obsidian kind); Benedictine Bethel imports that vault, runs the whole cycle of lesson, exercise and Viva Voce with Claude, and exports it back as Markdown whenever you like.
+A study app for a self-directed university. Bring in your sources (PDFs, notes, Markdown), found courses from them at the Drafting Table, and work through each lesson, exercise and Viva Voce with Claude. Everything is kept as plain Markdown, and you can export it whenever you like.
 
-The vault is a separate source of files, not part of this repository. Import it from GitHub (for example `Ghigog/Dylan-Growcoot-University`), from a zip, or from a local folder. The app works on its own copy under `DATA_DIR`.
+Sources come in from a GitHub repo, a zip, or a local folder, and are filed in the Archive, one drawer per top-level folder. Imports never create courses; courses only come from the Drafting Table.
 
 ## What's in it
 
@@ -21,14 +21,14 @@ Seven campus rooms, each with a resident:
 
 The vault's prompt pipeline (`02_Prompts`) lives in `prompts/` as app-ready versions (ARCHITECTUS, PROTOCOLUS, EXERCITIUM, VIVA VOCE, plus the shared tutor voice). HORARIUM is replaced by a deterministic scheduler that always plans from today, so nothing is ever overdue.
 
-Everything Claude writes goes into the vault in the same shape as the existing notes, so an export opens cleanly in Obsidian.
+Everything Claude writes is stored as Markdown in the same shape as an Obsidian study vault, so an export opens cleanly in Obsidian.
 
 ## Run it locally
 
 ```bash
 npm install
-cp .env.example .env.local              # optional: APP_PASSWORD, BETHEL_ANTHROPIC_API_KEY, VAULT_REPO
-npm run import-vault -- ../my-vault      # copy a local vault in (or use Settings > Import)
+cp .env.example .env.local              # optional: APP_PASSWORD, BETHEL_ANTHROPIC_API_KEY, SOURCES_REPO
+npm run import-sources -- ../my-library   # file a local folder of sources (or use Settings)
 npm run dev                      # http://localhost:3000
 ```
 

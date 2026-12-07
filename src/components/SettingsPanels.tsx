@@ -152,7 +152,7 @@ export function NameField({ value }: { value: string }) {
   );
 }
 
-export type ImportResult = { files: number; courses: string[]; credited: number; sources: number; drawers: string[] };
+export type ImportResult = { sources: number; drawers: string[] };
 
 export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultRepo?: string; onDone?: (r: ImportResult) => void; showNext?: boolean }) {
   const router = useRouter();
@@ -184,7 +184,7 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
       <div className="field">
         <span className="lbl">From GitHub (owner/repository)</span>
         <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
-        <span className="lbl">A repo of sources (PDFs, notes, Markdown), or a study vault you already have.</span>
+        <span className="lbl">A repo of sources: PDFs, notes, Markdown.</span>
         <div className="row2">
           <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch (default)" aria-label="Branch, leave empty for the default branch" />
           <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
@@ -204,11 +204,11 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
             run(d);
           }}
         />
-        Or upload a .zip of your sources or vault
+        Or upload a .zip of your sources
       </label>
       {res && <ImportNote r={res} showNext={showNext} />}
       {err && <div className="note err">{err}</div>}
-      <p className="lbl" style={{ margin: 0 }}>Importing again updates files with the same name and keeps your progress.</p>
+      <p className="lbl" style={{ margin: 0 }}>Importing again updates files with the same name.</p>
     </div>
   );
 }
@@ -228,20 +228,14 @@ export function SignOut() {
 }
 
 function ImportNote({ r, showNext }: { r: ImportResult; showNext: boolean }) {
-  if (!r.files) return <div className="note">Nothing to bring in: I found no PDFs, notes, Markdown or text files there.</div>;
-  if (r.sources)
-    return (
-      <div className="note warm stack" style={{ gap: 8 }}>
-        <span>
-          <b>{r.sources} source{r.sources === 1 ? "" : "s"} filed in your Archive</b>
-          {r.drawers.length ? `, in ${r.drawers.length === 1 ? "the" : ""} ${r.drawers.join(", ")} drawer${r.drawers.length === 1 ? "" : "s"}` : ""}. Ready to found your first course from them?
-        </span>
-        {showNext && <a className="btn small" href="/new" style={{ alignSelf: "flex-start" }}>Go to the Drafting Table</a>}
-      </div>
-    );
+  if (!r.sources) return <div className="note">Nothing to bring in: I found no PDFs, notes, Markdown or text files there.</div>;
   return (
-    <div className="note warm">
-      <b>Imported your vault: {r.files} files.</b> {r.courses.length ? `On your shelf: ${r.courses.join(", ")}.` : ""} {r.credited ? `${r.credited} finished lesson${r.credited === 1 ? "" : "s"} credited.` : ""}
+    <div className="note warm stack" style={{ gap: 8 }}>
+      <span>
+        <b>{r.sources} source{r.sources === 1 ? "" : "s"} filed in your Archive</b>
+        {r.drawers.length ? `, in ${r.drawers.length === 1 ? "the " : ""}${r.drawers.join(", ")} drawer${r.drawers.length === 1 ? "" : "s"}` : ""}. Ready to found a course from them?
+      </span>
+      {showNext && <a className="btn small" href="/new" style={{ alignSelf: "flex-start" }}>Go to the Drafting Table</a>}
     </div>
   );
 }

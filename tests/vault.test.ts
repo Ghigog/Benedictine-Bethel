@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
 
-/* Imports a small fixture vault (same shape as an Obsidian study vault) into a temp data folder. */
+/* Copies a small fixture vault (the shape the app writes courses in) into a temp data folder. */
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gu-test-"));
 process.env.DATA_DIR = tmp;
 const VAULT = path.resolve(__dirname, "fixtures/vault");
@@ -30,14 +30,9 @@ beforeAll(async () => {
 });
 
 describe("the vault", () => {
-  it("imports the courses, skips Obsidian config, and credits finished lessons once", async () => {
-    const r = await mod.importer.importFolder(VAULT);
-    expect(r.files).toBe(5);
-    expect(r.courses.sort()).toEqual(["Pottery", "Weaving"]);
-    expect(r.credited).toBe(1);
-    expect((await mod.importer.importFolder(VAULT)).credited).toBe(0);
-    expect(r.sources).toBe(0);
-    expect(fs.existsSync(path.join(tmp, "vault", ".obsidian"))).toBe(false);
+  it("lists the courses in the vault", () => {
+    fs.cpSync(VAULT, path.join(tmp, "vault"), { recursive: true });
+    expect(mod.vault.listCourses().map((c) => c.name)).toEqual(["Pottery", "Weaving"]);
   });
 
   it("reads modules, lessons, exercises and verdicts", () => {
@@ -84,13 +79,16 @@ describe("the vault", () => {
     expect(() => safeVaultPath("../../etc/passwd")).toThrow();
   });
 
-  it("files a library of sources in the Archive, one drawer per folder", async () => {
+  it("files every import as sources, one drawer per folder, and never makes courses", async () => {
     const r = await mod.importer.importFolder(path.resolve(__dirname, "fixtures/library"));
     expect(r.sources).toBe(3);
     expect(r.drawers).toEqual(["Byzantium", "Unsorted"]);
     const { listSources } = await import("@/lib/server/sources");
     const names = listSources().map((s) => `${s.course}/${s.name}`).sort();
     expect(names).toEqual(["Byzantium/Maps - Empire.pdf", "Byzantium/Notes.md", "Unsorted/README.md"]);
-    expect(r.courses.sort()).toEqual(["Pottery", "Weaving"]); // a library import leaves the courses alone
+    expect(mod.vault.listCourses().length).toBe(2);
+    expect((await mod.importer.importFolder(VAULT)).sources).toBe(5); // even a folder of courses is just sources
+    expect(mod.vault.listCourses().length).toBe(2);
+    expect(fs.existsSync(path.join(tmp, "vault", "06_Sources", "03_Courses"))).toBe(true);
   });
 });

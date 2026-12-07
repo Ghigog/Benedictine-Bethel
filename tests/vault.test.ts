@@ -30,12 +30,13 @@ beforeAll(async () => {
 });
 
 describe("the vault", () => {
-  it("imports the courses, skips Obsidian config, and credits finished lessons once", () => {
-    const r = mod.importer.importFolder(VAULT);
+  it("imports the courses, skips Obsidian config, and credits finished lessons once", async () => {
+    const r = await mod.importer.importFolder(VAULT);
     expect(r.files).toBe(5);
     expect(r.courses.sort()).toEqual(["Pottery", "Weaving"]);
     expect(r.credited).toBe(1);
-    expect(mod.importer.importFolder(VAULT).credited).toBe(0);
+    expect((await mod.importer.importFolder(VAULT)).credited).toBe(0);
+    expect(r.sources).toBe(0);
     expect(fs.existsSync(path.join(tmp, "vault", ".obsidian"))).toBe(false);
   });
 
@@ -81,5 +82,15 @@ describe("the vault", () => {
   it("refuses paths outside the vault", async () => {
     const { safeVaultPath } = await import("@/lib/server/paths");
     expect(() => safeVaultPath("../../etc/passwd")).toThrow();
+  });
+
+  it("files a library of sources in the Archive, one drawer per folder", async () => {
+    const r = await mod.importer.importFolder(path.resolve(__dirname, "fixtures/library"));
+    expect(r.sources).toBe(3);
+    expect(r.drawers).toEqual(["Byzantium", "Unsorted"]);
+    const { listSources } = await import("@/lib/server/sources");
+    const names = listSources().map((s) => `${s.course}/${s.name}`).sort();
+    expect(names).toEqual(["Byzantium/Maps - Empire.pdf", "Byzantium/Notes.md", "Unsorted/README.md"]);
+    expect(r.courses.sort()).toEqual(["Pottery", "Weaving"]); // a library import leaves the courses alone
   });
 });

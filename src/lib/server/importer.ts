@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
-import { vaultDir } from "./paths";
+import { COURSES, SOURCES, vaultDir } from "./paths";
+import { UNSORTED } from "./sources";
 import { invalidateAssets } from "./assets";
 import { allEvents, record } from "./events";
 import { XP } from "../game";
@@ -24,43 +25,68 @@ function writeRel(rel: string, data: Buffer) {
   fs.writeFileSync(full, data);
 }
 
-export type ImportResult = { files: number; courses: string[]; credited: number };
+export type ImportResult = { files: number; courses: string[]; credited: number; sources: number; drawers: string[] };
 
-/** Import an Obsidian vault from a .zip (GitHub archive or a zipped vault folder). */
+type Entry = { rel: string; read: () => Promise<Buffer> | Buffer };
+
+const SOURCE_OK = /\.(pdf|md|markdown|txt|png|jpe?g|webp|gif)$/i;
+const clean = (seg: string) => seg.replace(/[^\w .()\-&,']/g, "_").trim().slice(0, 100) || "file";
+
+/**
+ * Two kinds of import:
+ * - a study vault (it has 03_Courses): copied as is, and finished lessons are credited;
+ * - anything else is a library of source material: every PDF, note, text or image is filed in
+ *   the Archive, one drawer per top-level folder, ready for the Drafting Table.
+ */
+async function ingest(entries: Entry[]): Promise<ImportResult> {
+  const kept = entries.filter((e) => keep(e.rel));
+  const isVault = kept.some((e) => e.rel.startsWith(`${COURSES}/`));
+  let files = 0;
+  let sources = 0;
+  const drawers = new Set<string>();
+  for (const e of kept) {
+    if (isVault) {
+      writeRel(e.rel, await e.read());
+      files++;
+      continue;
+    }
+    if (!SOURCE_OK.test(e.rel)) continue;
+    const parts = e.rel.split("/");
+    const drawer = parts.length > 1 ? clean(parts[0]) : UNSORTED;
+    const name = (parts.length > 1 ? parts.slice(1) : parts).map(clean).join(" - ");
+    writeRel(`${SOURCES}/${drawer}/${name}`, await e.read());
+    drawers.add(drawer);
+    files++;
+    sources++;
+  }
+  return { ...finish(files), sources, drawers: [...drawers].sort() };
+}
+
+/** Import from a .zip (GitHub archive, a zipped vault or a zipped folder of sources). */
 export async function importZip(buf: Buffer): Promise<ImportResult> {
   const zip = await JSZip.loadAsync(buf);
   const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
   // GitHub archives and zipped folders wrap everything in one top folder: strip it
   const tops = new Set(names.map((n) => n.split("/")[0]));
   const strip = tops.size === 1 && names.every((n) => n.includes("/")) ? [...tops][0] + "/" : "";
-  let files = 0;
-  for (const n of names) {
-    const rel = strip && n.startsWith(strip) ? n.slice(strip.length) : n;
-    if (!keep(rel)) continue;
-    writeRel(rel, await zip.files[n].async("nodebuffer"));
-    files++;
-  }
-  return finish(files);
+  return ingest(names.map((n) => ({ rel: strip && n.startsWith(strip) ? n.slice(strip.length) : n, read: () => zip.files[n].async("nodebuffer") })));
 }
 
 /** Import from a folder on the server (development, or a vault checked out on the instance). */
-export function importFolder(dir: string): ImportResult {
+export async function importFolder(dir: string): Promise<ImportResult> {
   const root = path.resolve(dir);
-  let files = 0;
+  const entries: Entry[] = [];
   const walk = (d: string) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const full = path.join(d, e.name);
       const rel = path.relative(root, full).split(path.sep).join("/");
       if (e.isDirectory()) {
         if (!SKIP.test(rel + "/") && !e.name.startsWith(".")) walk(full);
-      } else if (keep(rel)) {
-        writeRel(rel, fs.readFileSync(full));
-        files++;
-      }
+      } else entries.push({ rel, read: () => fs.readFileSync(full) });
     }
   };
   walk(root);
-  return finish(files);
+  return ingest(entries);
 }
 
 export async function importGithub(repo: string, branch = "", token?: string): Promise<ImportResult> {
@@ -100,7 +126,7 @@ export async function importGithub(repo: string, branch = "", token?: string): P
 }
 
 /** Give credit for work already done in Obsidian, once, dated by each lesson's deadline. */
-function finish(files: number): ImportResult {
+function finish(files: number): Omit<ImportResult, "sources" | "drawers"> {
   invalidateAssets();
   const courses = listCourses();
   const seen = new Set(allEvents().filter((e) => e.lesson).map((e) => e.lesson));

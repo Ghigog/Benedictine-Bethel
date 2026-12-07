@@ -171,6 +171,8 @@ body {
   background-size: 16px 16px; color: #fff;
 }
 .top.blueprint .room-name { color: #d9f1ff; }
+.top.blueprint .title-l { color: #fff; }
+.top.blueprint .lbl { color: #d9f1ff; }
 .hinge { height: 14px; background: linear-gradient(180deg, var(--hinge-a), var(--hinge-b) 45%, var(--hinge-c)); border-top: 1px solid var(--hinge-c); border-bottom: 1px solid var(--alt-edge); flex: none; }
 .bot { flex: 1; background: var(--surface); padding: 16px 18px 22px; display: flex; flex-direction: column; gap: 12px; position: relative; }
 

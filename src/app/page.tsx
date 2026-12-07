@@ -62,7 +62,7 @@ export default function Desk() {
       ) : (
         <div className="panel pad enter">
           <div className="title-l">{d.courseCount ? "Every lesson is done." : "Every university starts with one course."}</div>
-          <p className="lbl">{d.courseCount ? "Unlock the next module from the Library, or draft a new course." : "Import your vault or draft a course at the Drafting Table."}</p>
+          <p className="lbl">{d.courseCount ? "Unlock the next module from the Library, or draft a new course." : "Bring your sources to the Drafting Table and Compass will turn them into a course."}</p>
         </div>
       )}
 
@@ -71,7 +71,7 @@ export default function Desk() {
           {next.kind === "viva" ? "Enter the Examination Hall" : next.kind === "unlock" ? "Unlock the module" : isToday ? "Start reading" : "Start early"}
         </Link>
       ) : (
-        <Link href={d.courseCount ? "/library" : "/welcome"} className="btn enter">{d.courseCount ? "Open the Library" : "Set up my university"}</Link>
+        <Link href={d.courseCount ? "/library" : "/new"} className="btn enter">{d.courseCount ? "Open the Library" : "Found your first course"}</Link>
       )}
 
       <div className="row2 enter" style={{ "--sd": ".2s" } as React.CSSProperties}>

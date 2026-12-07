@@ -38,7 +38,7 @@ export default function SettingsPage() {
         <NameField value={s.name} />
         <Appearance />
       </Section>
-      <Section id="import" title="Import your vault">
+      <Section id="import" title="Bring in sources or a vault">
         <ImportPanel defaultRepo={process.env.VAULT_REPO || ""} />
       </Section>
       <Section id="export" title="Export">

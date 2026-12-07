@@ -1,14 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
-import { COURSES, SOURCES, vaultDir } from "./paths";
+import { SOURCES, vaultDir } from "./paths";
 import { UNSORTED } from "./sources";
+import { BOOK, readBookMeta } from "./books";
 import { invalidateAssets } from "./assets";
-import { allEvents, record } from "./events";
-import { XP } from "../game";
-import { listCourses } from "./vault";
 
-const SKIP = /^(\.obsidian|\.git|\.trash|\.github|app|node_modules)(\/|$)/;
+const SKIP = /^(\.obsidian|\.git|\.trash|\.github|node_modules)(\/|$)/;
 
 function keep(rel: string): boolean {
   if (!rel || rel.endsWith("/")) return false;
@@ -25,44 +23,37 @@ function writeRel(rel: string, data: Buffer) {
   fs.writeFileSync(full, data);
 }
 
-export type ImportResult = { files: number; courses: string[]; credited: number; sources: number; drawers: string[] };
+export type ImportResult = { books: number; titles: string[] };
 
 type Entry = { rel: string; read: () => Promise<Buffer> | Buffer };
 
-const SOURCE_OK = /\.(pdf|md|markdown|txt|png|jpe?g|webp|gif)$/i;
 const clean = (seg: string) => seg.replace(/[^\w .()\-&,']/g, "_").trim().slice(0, 100) || "file";
 
 /**
- * Two kinds of import:
- * - a study vault (it has 03_Courses): copied as is, and finished lessons are credited;
- * - anything else is a library of source material: every PDF, note, text or image is filed in
- *   the Archive, one drawer per top-level folder, ready for the Drafting Table.
+ * Imports bring in books only: every PDF and EPUB, wherever it sits in the repo, lands in the
+ * Library drawer of the Archive with its title and author. Notes, images, scripts and the rest
+ * are left behind. Courses only ever come from the Drafting Table.
  */
 async function ingest(entries: Entry[]): Promise<ImportResult> {
-  const kept = entries.filter((e) => keep(e.rel));
-  const isVault = kept.some((e) => e.rel.startsWith(`${COURSES}/`));
-  let files = 0;
-  let sources = 0;
-  const drawers = new Set<string>();
-  for (const e of kept) {
-    if (isVault) {
-      writeRel(e.rel, await e.read());
-      files++;
-      continue;
+  const seen = new Map<string, string>(); // file name -> source path in this import
+  const books: { title: string; author: string | null }[] = [];
+  for (const e of entries) {
+    if (!keep(e.rel) || !BOOK.test(e.rel)) continue;
+    let name = clean(e.rel.split("/").pop()!);
+    if (seen.has(name) && seen.get(name) !== e.rel) {
+      const ext = path.extname(name);
+      name = `${name.slice(0, -ext.length)} (${clean(e.rel.split("/").slice(-2, -1)[0] || "2")})${ext}`;
     }
-    if (!SOURCE_OK.test(e.rel)) continue;
-    const parts = e.rel.split("/");
-    const drawer = parts.length > 1 ? clean(parts[0]) : UNSORTED;
-    const name = (parts.length > 1 ? parts.slice(1) : parts).map(clean).join(" - ");
-    writeRel(`${SOURCES}/${drawer}/${name}`, await e.read());
-    drawers.add(drawer);
-    files++;
-    sources++;
+    seen.set(name, e.rel);
+    const rel = `${SOURCES}/${UNSORTED}/${name}`;
+    writeRel(rel, await e.read());
+    books.push(await readBookMeta(rel, path.join(vaultDir(), rel)));
   }
-  return { ...finish(files), sources, drawers: [...drawers].sort() };
+  invalidateAssets();
+  return { books: books.length, titles: books.map((b) => b.title).slice(0, 50) };
 }
 
-/** Import from a .zip (GitHub archive, a zipped vault or a zipped folder of sources). */
+/** Import from a .zip (a GitHub archive or a zipped folder of books). */
 export async function importZip(buf: Buffer): Promise<ImportResult> {
   const zip = await JSZip.loadAsync(buf);
   const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
@@ -72,7 +63,7 @@ export async function importZip(buf: Buffer): Promise<ImportResult> {
   return ingest(names.map((n) => ({ rel: strip && n.startsWith(strip) ? n.slice(strip.length) : n, read: () => zip.files[n].async("nodebuffer") })));
 }
 
-/** Import from a folder on the server (development, or a vault checked out on the instance). */
+/** Import from a folder on the server (development, or books checked out on the instance). */
 export async function importFolder(dir: string): Promise<ImportResult> {
   const root = path.resolve(dir);
   const entries: Entry[] = [];
@@ -123,25 +114,4 @@ export async function importGithub(repo: string, branch = "", token?: string): P
     throw new Error(`The token can see ${clean} but can't download its files. Give it Repository permissions > Contents: Read-only.`);
   if (!res.ok) throw new Error(`GitHub answered ${res.status} when downloading ${clean}. Try again in a minute.`);
   return importZip(Buffer.from(await res.arrayBuffer()));
-}
-
-/** Give credit for work already done in Obsidian, once, dated by each lesson's deadline. */
-function finish(files: number): Omit<ImportResult, "sources" | "drawers"> {
-  invalidateAssets();
-  const courses = listCourses();
-  const seen = new Set(allEvents().filter((e) => e.lesson).map((e) => e.lesson));
-  let credited = 0;
-  for (const c of courses)
-    for (const m of c.modules)
-      for (const l of m.lessons) {
-        if (!l.completed || seen.has(l.id)) continue;
-        const ts = `${l.deadline || "2026-01-01"}T20:00:00`;
-        const verdict = l.verdict || "Pass";
-        const meta = { imported: true };
-        record("read", { course: c.name, lesson: l.id, xp: XP.read, ts, meta });
-        record("exercise", { course: c.name, lesson: l.id, xp: XP.exercise, ts, meta });
-        record("viva", { course: c.name, lesson: l.id, xp: verdict === "Pass with Distinction" ? XP.distinction : XP.pass, ts, meta: { ...meta, verdict } });
-        credited++;
-      }
-  return { files, courses: courses.map((c) => c.name), credited };
 }

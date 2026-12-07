@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   return guard(async () => {
     const saved = [];
     for (const f of files) {
-      const { full: _f, ...s } = saveSource(course, f.name, Buffer.from(await f.arrayBuffer()));
+      const { full: _f, ...s } = await saveSource(course, f.name, Buffer.from(await f.arrayBuffer()));
       saved.push(s);
     }
     invalidateAssets();

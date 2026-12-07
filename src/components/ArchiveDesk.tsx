@@ -4,14 +4,12 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/client/api";
 import { play } from "@/lib/client/sound";
 
-type Src = { name: string; course: string; rel: string; size: number; kind: string; added: string };
+type Src = { name: string; course: string; rel: string; size: number; kind: string; added: string; title: string; author: string | null };
 
 const KIND: Record<string, { label: string; color: string }> = {
   pdf: { label: "PDF", color: "#E07A5F" },
-  md: { label: "MD", color: "#2FA9DE" },
-  txt: { label: "TXT", color: "#8C949A" },
-  image: { label: "IMG", color: "#4DBE86" },
-  other: { label: "FILE", color: "#8A7BDB" },
+  epub: { label: "EPUB", color: "#8A7BDB" },
+  other: { label: "BOOK", color: "#8C949A" },
 };
 
 function size(n: number) {
@@ -66,8 +64,8 @@ export function ArchiveDesk({ sources, drawers, colors }: { sources: Src[]; draw
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}
       >
-        <input type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
-        {busy ? "Filing…" : <>Drop PDFs, notes or Markdown here, or <b style={{ color: "var(--blue)" }}>choose files</b>. They go in the <b>{open}</b> drawer.</>}
+        <input type="file" multiple accept=".pdf,.epub,application/pdf,application/epub+zip" hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+        {busy ? "Filing…" : <>Drop books here (PDF or EPUB), or <b style={{ color: "var(--blue)" }}>choose files</b>. They go in the <b>{open}</b> drawer.</>}
       </label>
       {err && <div className="note err">{err}</div>}
 
@@ -76,8 +74,8 @@ export function ArchiveDesk({ sources, drawers, colors }: { sources: Src[]; draw
           <div key={s.rel} className={`file ${fresh.has(s.rel) ? "new" : ""}`}>
             <div className="ft" style={{ background: KIND[s.kind]?.color || KIND.other.color }}>{KIND[s.kind]?.label || "FILE"}</div>
             <div className="grow" style={{ minWidth: 0 }}>
-              <a href={`/api/file?path=${encodeURIComponent(s.rel)}`} target="_blank" rel="noreferrer" style={{ fontWeight: 700, wordBreak: "break-word" }}>{s.name}</a>
-              <div className="lbl">{size(s.size)} · added {s.added.slice(0, 10)}</div>
+              <a href={`/api/file?path=${encodeURIComponent(s.rel)}`} target="_blank" rel="noreferrer" style={{ fontWeight: 700, wordBreak: "break-word" }}>{s.title}</a>
+              <div className="lbl">{s.author || "Unknown author"} · {size(s.size)}</div>
             </div>
             <select
               className="input"
@@ -94,9 +92,9 @@ export function ArchiveDesk({ sources, drawers, colors }: { sources: Src[]; draw
             </select>
             <button
               className="btn small alt grey"
-              aria-label={`Remove ${s.name}`}
+              aria-label={`Remove ${s.title}`}
               onClick={async () => {
-                if (!window.confirm(`Remove ${s.name} from the archive?`)) return;
+                if (!window.confirm(`Remove ${s.title} from the archive?`)) return;
                 await api("/api/sources", "DELETE", { rel: s.rel });
                 router.refresh();
               }}

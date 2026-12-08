@@ -49,8 +49,26 @@ export function capstoneHours(c: Course): number {
   return Math.min(20, Math.max(4, Math.round((c.totalHours || 80) * 0.1)));
 }
 
+/** Stability: the number of courses the app expects you to hold open at once. A warning, never a lock. */
+export const OPEN_COURSE_LIMIT = 2;
+
+/** Is the course's work over? Its Capstone defended, or every module finished where the syllabus sets no Capstone. */
+export function courseFinished(c: Course, events: GameEvent[]): boolean {
+  return c.capstone ? capstoneState(c, events).state === "passed" : modulesComplete(c);
+}
+
+/** Where each course stands: open (in the plan), laid down (kept whole, out of the plan) or finished. */
+export function courseStanding(courses = listCourses(), events = allEvents()): { open: Course[]; laid: Course[]; finished: Course[] } {
+  const down = new Set(getSettings().laidDown);
+  const out = { open: [] as Course[], laid: [] as Course[], finished: [] as Course[] };
+  for (const c of courses) (courseFinished(c, events) ? out.finished : down.has(c.name) ? out.laid : out.open).push(c);
+  return out;
+}
+
+/** The courses the plan draws from, in rotation order: everything not laid down. */
 export function orderedCourses(courses = listCourses()): Course[] {
   const s = getSettings();
+  courses = courses.filter((c) => !s.laidDown.includes(c.name));
   const active = s.activeCourses.length ? courses.filter((c) => s.activeCourses.includes(c.name)) : courses;
   if (s.activeCourses.length) return [...active].sort((a, b) => s.activeCourses.indexOf(a.name) - s.activeCourses.indexOf(b.name));
   return [...active].sort((a, b) => courseProgress(b).done - courseProgress(a).done || a.name.localeCompare(b.name));

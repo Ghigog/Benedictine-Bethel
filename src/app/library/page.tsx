@@ -2,14 +2,20 @@ import Link from "next/link";
 import { Room, CourseCover, shade } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { listCourses, courseProgress } from "@/lib/server/vault";
-import { orderedCourses } from "@/lib/server/plan";
-import { currentPlan } from "@/lib/server/plan";
+import { courseStanding, currentPlan, OPEN_COURSE_LIMIT, orderedCourses } from "@/lib/server/plan";
+import { LayDown } from "@/components/LayDown";
 import { niceDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 export default function Library() {
-  const courses = orderedCourses(listCourses());
+  const all = listCourses();
+  const standing = courseStanding(all);
+  const down = new Set(standing.laid.map((c) => c.slug));
+  const done = new Set(standing.finished.map((c) => c.slug));
+  // the shelf holds everything; open courses come first, in the plan's order
+  const openOrdered = orderedCourses(all).filter((c) => !done.has(c.slug));
+  const courses = [...openOrdered, ...standing.laid, ...standing.finished];
   const plan = currentPlan();
   return (
     <Room
@@ -20,7 +26,7 @@ export default function Library() {
           <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
             <div>
               <div className="title-l">Your shelf</div>
-              <div className="lbl">{courses.length} course{courses.length === 1 ? "" : "s"} · Wormsley keeps them dusted</div>
+              <div className="lbl">{standing.open.length} open{standing.laid.length ? ` · ${standing.laid.length} laid down` : ""}{standing.finished.length ? ` · ${standing.finished.length} finished` : ""} · Wormsley keeps them dusted</div>
             </div>
             <Mascot kind="worm" size={92} />
           </div>
@@ -55,13 +61,18 @@ export default function Library() {
           <Link className="btn" href="/new" style={{ marginTop: 10 }}>Draft a course</Link>
         </div>
       )}
+      {standing.open.length > OPEN_COURSE_LIMIT && (
+        <div className="note enter">
+          <b>{standing.open.length} courses are open.</b> The plan shares your hours between all of them. Stability asks for {OPEN_COURSE_LIMIT} at a time: you can lay one down and take it up again later, with nothing lost.
+        </div>
+      )}
       <div className="stack">
         {courses.map((c, i) => {
           const p = courseProgress(c);
           const unlocked = c.modules.filter((m) => m.lessons.length).length;
           const finish = plan.finish[`course:${c.slug}`];
           return (
-            <Link key={c.slug} href={`/library/${c.slug}`} className="card-link enter" style={{ "--sd": `${0.05 * i}s` } as React.CSSProperties}>
+            <Link key={c.slug} href={`/library/${c.slug}`} className={`card-link enter ${down.has(c.slug) ? "laid" : ""}`} style={{ "--sd": `${0.05 * i}s` } as React.CSSProperties}>
               <div className="panel pad row" style={{ alignItems: "center" }}>
                 <CourseCover color={c.color} icon={c.icon} />
                 <div className="grow" style={{ minWidth: 0 }}>
@@ -74,7 +85,7 @@ export default function Library() {
                     <div className="fill" style={{ width: `${Math.max(2, p.pct)}%` }} />
                   </div>
                 </div>
-                <div className="pill blue">{p.done}/{p.total}</div>
+                <div className={`pill ${done.has(c.slug) ? "gold" : "blue"}`}>{done.has(c.slug) ? "Finished" : down.has(c.slug) ? "Laid down" : `${p.done}/${p.total}`}</div>
               </div>
             </Link>
           );

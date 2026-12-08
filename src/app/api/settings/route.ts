@@ -9,6 +9,7 @@ export async function POST(req: Request) {
   if (typeof b.model === "string" && MODELS.some((m) => m.id === b.model)) patch.model = b.model;
   if (b.provider === "cli" || b.provider === "api") patch.provider = b.provider;
   if (Array.isArray(b.activeCourses)) patch.activeCourses = b.activeCourses.map(String);
+  if (Array.isArray(b.laidDown)) patch.laidDown = [...new Set(b.laidDown.map(String))];
   if (typeof b.name === "string" && b.name.trim()) patch.name = b.name.trim().slice(0, 40);
   if (typeof b.onboarded === "boolean") patch.onboarded = b.onboarded;
   if (patch.studyDays && !patch.studyDays.length) delete patch.studyDays;

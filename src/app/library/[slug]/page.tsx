@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { UnlockModule } from "@/components/UnlockModule";
-import { getCourse, courseProgress, readFile } from "@/lib/server/vault";
+import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
 import { capstoneState, lessonStage, Stage } from "@/lib/server/plan";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
@@ -37,6 +37,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const syllabus = course.syllabusPath ? renderMarkdown(parseDoc(readFile(course.syllabusPath)).body, { assetUrl: assetUrlFor }) : null;
   const finish = plan.finish[`course:${course.slug}`];
   const cap = capstoneState(course, events);
+  const reading = readingSummary(course);
 
   return (
     <Room
@@ -107,6 +108,16 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                       </Link>
                     );
                   })}
+                  {m.references.length > 0 && (
+                    <Link href={`/reading/${course.slug}/${m.number}`} className="lrow">
+                      <span className="stn" style={{ width: 22, height: 22, fontSize: 11 }}>¶</span>
+                      <span className="grow" style={{ minWidth: 0 }}>
+                        <b style={{ fontSize: 15 }}>Reading</b>
+                        <span className="lbl" style={{ display: "block" }}>{m.references.filter((r) => r.state === "read").length} of {m.references.length} references read</span>
+                      </span>
+                      <span className="pill">Lectio</span>
+                    </Link>
+                  )}
                   {hasKey && !m.lessons.some((l) => l.completed) && (
                     <div className="pad stack" style={{ gap: 6 }}>
                       <p className="lbl" style={{ margin: 0 }}>Not happy with these lessons? Claude can write them again from the original prompts. The old ones are kept in a separate folder.</p>
@@ -127,6 +138,14 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
             </details>
           );
         })}
+
+        {reading.total > 0 && (
+          <div className="panel pad stack enter" style={{ gap: 4 }}>
+            <div className="kicker">Reading</div>
+            <div>{reading.read} of {reading.total} references read.</div>
+            <div className="lbl">{reading.through.length ? `Read through: ${reading.through.join(", ")}.` : "No book read through yet. A book is read through when every reference to it in the course is read."}</div>
+          </div>
+        )}
 
         {course.capstone && (
           <div className="panel pad stack enter" id="capstone">

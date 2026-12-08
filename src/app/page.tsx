@@ -53,7 +53,7 @@ export default function Desk() {
             <CourseCover color={course.color} icon={course.icon} />
             <div className="grow">
               <div className="kicker">
-                {next.course} · {next.kind === "unlock" ? `Module ${toNum(next.module)}` : next.kind === "capstone" || next.kind === "defence" ? "Capstone" : lessonCode(next.lessonId)} · {isToday ? "Today" : niceDate(next.date)}
+                {next.course} · {next.kind === "unlock" ? `Module ${toNum(next.module)}` : next.kind === "capstone" || next.kind === "defence" ? "Capstone" : next.kind === "reading" ? `Module ${toNum(next.module)} reading` : lessonCode(next.lessonId)} · {isToday ? "Today" : niceDate(next.date)}
               </div>
               <div className="title-l">{next.title}</div>
               <div className="lbl">{sessionVerb(next)} · {next.minutes} min</div>
@@ -69,7 +69,7 @@ export default function Desk() {
 
       {next ? (
         <Link href={sessionHref(next)} className="btn enter" style={{ "--sd": ".15s" } as React.CSSProperties}>
-          {next.kind === "viva" || next.kind === "defence" ? "Enter the Examination Hall" : next.kind === "capstone" ? "See the Capstone" : next.kind === "unlock" ? "Unlock the module" : isToday ? "Start reading" : "Start early"}
+          {next.kind === "viva" || next.kind === "defence" ? "Enter the Examination Hall" : next.kind === "capstone" ? "See the Capstone" : next.kind === "reading" ? "Open the reading" : next.kind === "unlock" ? "Unlock the module" : isToday ? "Start reading" : "Start early"}
         </Link>
       ) : (
         <Link href={d.courseCount ? "/library" : "/new"} className="btn enter">{d.courseCount ? "Open the Library" : "Found your first course"}</Link>

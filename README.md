@@ -36,6 +36,10 @@ The rules are pure functions in `src/lib/game.ts`.
 
 Study is framed by two quiet lines, with no prayer and nothing to earn. Above an open lesson the Reading Room shows one question to read, taken from the Rule (ch. 60): "Friend, what have you come for?" After you mark a lesson read or an exercise done it asks, "What did you learn today, and where did you fall short?" A line is enough, and it can be left. What you write is kept as `Lesson N - Reflections.md` beside the lesson, and the Examiner reads it at the Viva Voce.
 
+## Reading (lectio)
+
+The References the syllabus gives each module are kept as a reading list (`/reading/<course>/<module>`). They are the checkboxes already in the syllabus, so ticking one here ticks it in Obsidian too. The plan sets one reading session a week from the current module, about a quarter of the week's hours, taken out of that week and not added to it. After reading you may keep one sentence, saved in the module's `Reading Notes.md`. The Examiner asks one question from the reading at the module's Grand Challenge. A source you cannot get hold of can be set aside (`- [-]`), and a book counts as read through when every reference to it in the course is read. No books need uploading.
+
 ## Finishing the work
 
 - **A module ends in its Grand Challenge.** As in the vault, the last lesson of a module is the Challenge the syllabus sets. Its Viva Voce is shown that Challenge and judges the work against it.

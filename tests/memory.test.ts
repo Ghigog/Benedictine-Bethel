@@ -74,6 +74,12 @@ describe("the Recovery Period", () => {
     const two = buildPlan({ today, studyDays: [0, 1, 2, 3, 4, 5, 6], weeklyHours: 14, queues: [mine, other] }).sessions;
     expect(day("b", "study", two) >= "2026-12-10").toBe(true);
     expect(two.filter((s) => s.date === "2026-12-09").reduce((n, s) => n + s.minutes, 0)).toBe(120);
+    // lectio: one reading session a week, taken first from that week's hours, and it outlasts the lessons
+    const r = (n: number): PlanTask => ({ ...t(`ref${n}`, "reading"), lessonId: `reading:c/1/${n}`, hours: 0 });
+    const read = buildPlan({ today, studyDays: [1, 3], weeklyHours: 4, queues: [[t("a", "study", { hours: 3 })]], reading: { hours: 1, items: [r(0), r(1), r(2)] } });
+    expect(read.sessions.filter((s) => s.kind === "reading").map((s) => [s.date, s.minutes])).toEqual([["2026-12-07", 60], ["2026-12-14", 60], ["2026-12-21", 60]]);
+    expect(read.sessions.filter((s) => s.date === "2026-12-07").reduce((n, s) => n + s.minutes, 0)).toBe(120); // reading comes out of the day, not on top of it
+    expect(read.finish["course:c"]).toBe("2026-12-09"); // 1 h on Monday beside the reading, 2 h on Wednesday
     // a rest already running when the plan is drawn
     const late = buildPlan({ today, studyDays: [0, 1, 2, 3, 4, 5, 6], weeklyHours: 14, queues: [[t("b", "study", { notBefore: "2026-12-09" })]] });
     expect(late.sessions[0].date).toBe("2026-12-09");

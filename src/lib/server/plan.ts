@@ -4,6 +4,7 @@ import { buildPlan, PlanTask, Rest, Session } from "../schedule";
 import { allEvents, GameEvent } from "./events";
 import { getSettings } from "./settings";
 import { Course, courseProgress, Lesson, listCourses } from "./vault";
+import { currentModule } from "./reading";
 
 export type Stage = "read" | "exercise" | "viva" | "done";
 
@@ -92,6 +93,23 @@ export function courseQueue(c: Course, events: GameEvent[]): PlanTask[] {
   return q;
 }
 
+/**
+ * Lectio in the plan: the open References of each course's current module, one session a week,
+ * about a quarter of the week's hours (the method puts doing ahead of reading), courses in turn.
+ */
+export function readingPlan(courses: Course[], weeklyHours: number): { hours: number; items: PlanTask[] } {
+  const lists = courses.map((c) => {
+    const m = currentModule(c);
+    return (m ? m.references.filter((r) => r.state === "open") : []).map(
+      (r): PlanTask => ({ course: c.name, courseSlug: c.slug, color: c.color, kind: "reading", lessonId: `reading:${c.slug}/${m!.number}/${r.index}`, module: m!.number, title: r.text.replace(/[*_`]/g, ""), hours: 0 }),
+    );
+  });
+  const items: PlanTask[] = [];
+  for (let i = 0; lists.some((l) => l[i]); i++) for (const l of lists) if (l[i]) items.push(l[i]);
+  const hours = Math.min(1.5, Math.max(0.5, Math.round(weeklyHours * 0.25 * 4) / 4));
+  return { hours, items };
+}
+
 /** If the lesson before was worked recently, its Recovery Period may still be running. */
 function notBefore(before: Lesson, events: GameEvent[]): { notBefore?: string; restAfter?: { title: string; from: string } } {
   const days = restDays(before.recoveryHours);
@@ -116,6 +134,6 @@ export function currentPlan(today = ymd(new Date())): { sessions: Session[]; fin
   const events = allEvents();
   const ordered = orderedCourses(courses);
   const queues = ordered.map((c) => courseQueue(c, events)).filter((q) => q.length);
-  const plan = buildPlan({ today, studyDays: s.studyDays, weeklyHours: s.weeklyHours, queues });
+  const plan = buildPlan({ today, studyDays: s.studyDays, weeklyHours: s.weeklyHours, queues, reading: readingPlan(ordered, s.weeklyHours) });
   return { ...plan, courses };
 }

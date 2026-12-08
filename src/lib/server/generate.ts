@@ -7,7 +7,6 @@ import { listSources } from "./sources";
 import { allLessons, Course, getCourse, getLesson, listCourses, readFile, renamePath, slugify, writeFile } from "./vault";
 import { COURSES } from "./paths";
 import { record } from "./events";
-import { XP } from "../game";
 
 const SYSTEM = (phase: Phase) => systemPrompt(phase);
 
@@ -68,7 +67,7 @@ export async function draftSyllabus(opts: { subject: string; depth: Depth; weekl
   // move the chosen sources into the new course's shelf
   const { moveSource } = await import("./sources");
   for (const s of picked) if (s.course !== name) moveSource(s.rel, name);
-  record("created", { course: name, xp: XP.created });
+  record("created", { course: name });
   return getCourse(slugify(name))!;
 }
 

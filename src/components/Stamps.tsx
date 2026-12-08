@@ -26,14 +26,17 @@ export function Stamps({ stamps }: { stamps: Stamp[] }) {
   );
 }
 
-export function XpBar({ level, pct, xp, compact = false }: { level: number; pct: number; xp: number; compact?: boolean }) {
+type RankView = { rank: string; next: { name: string; have: number; need: number; label: string; pct: number } | null };
+
+/** Rank, and how far the next rung is, counted in examined work. A lapsed rank is shown dimmed, never removed. */
+export function RankLine({ rank, lapsed = false, compact = false }: { rank: RankView; lapsed?: boolean; compact?: boolean }) {
   return (
-    <div className="row" style={{ gap: 10 }}>
-      <span style={{ fontSize: 13, fontWeight: 800, color: "var(--blue)" }}>Lv {level}</span>
+    <div className={`row rankline ${lapsed ? "lapsed" : ""}`} style={{ gap: 10 }}>
+      <span style={{ fontSize: 13, fontWeight: 800, color: "var(--blue)" }}>{rank.rank}{lapsed ? " · lapsed" : ""}</span>
       <div className="bar grow" style={compact ? { height: 8 } : undefined}>
-        <div className="fill" style={{ width: `${pct}%` }} />
+        <div className="fill" style={{ width: `${rank.next ? rank.next.pct : 100}%` }} />
       </div>
-      <span className="lbl">{xp.toLocaleString("en-GB")} XP</span>
+      <span className="lbl">{rank.next ? `${rank.next.have} of ${rank.next.need} ${rank.next.label}` : "Top of the ladder"}</span>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderMarkdown, splitExercises } from "@/lib/markdown";
 import { setField, parseDoc } from "@/lib/server/frontmatter";
 import { buildPlan, PlanTask } from "@/lib/schedule";
-import { levelFor, streak, xpForLevel } from "@/lib/game";
+import { rankFor, standing, streak } from "@/lib/game";
 import { addDays, weekday } from "@/lib/dates";
 import { parseSyllabus } from "@/lib/server/vault";
 
@@ -93,11 +93,39 @@ describe("schedule", () => {
 });
 
 describe("game", () => {
-  it("levels up on the curve", () => {
-    expect(xpForLevel(1)).toBe(0);
-    expect(levelFor(0).level).toBe(1);
-    expect(levelFor(xpForLevel(4)).level).toBe(4);
-    expect(levelFor(xpForLevel(4) - 1).level).toBe(3);
+  it("earns rank by examined work only", () => {
+    expect(rankFor({ vivas: 0, modules: 0, capstones: 0 }).rank).toBe("Novice");
+    expect(rankFor({ vivas: 1, modules: 0, capstones: 0 }).rank).toBe("Student");
+    expect(rankFor({ vivas: 40, modules: 0, capstones: 0 }).rank).toBe("Student"); // many lessons, no module finished
+    const adept = rankFor({ vivas: 12, modules: 4, capstones: 0 });
+    expect(adept.rank).toBe("Adept");
+    expect(adept.next).toMatchObject({ name: "Lecturer", have: 4, need: 6 });
+    expect(rankFor({ vivas: 30, modules: 10, capstones: 0 }).rank).toBe("Lecturer"); // no Capstone, no Professor
+    expect(rankFor({ vivas: 30, modules: 10, capstones: 1 }).rank).toBe("Professor");
+    expect(rankFor({ vivas: 60, modules: 20, capstones: 2 }).next).toBeNull();
+  });
+  it("lapses a rank after two unkept weeks and restores it with one kept week", () => {
+    const days = [1, 3, 6]; // Mon, Wed, Sat: a kept week needs two of them
+    const wk1 = ["2026-11-02", "2026-11-04"]; // week of Mon 2 Nov, kept
+    const today = "2026-11-25"; // Wed, three weeks later
+    // one unkept week is forgiven
+    expect(standing(new Set(wk1), "2026-11-16", days).lapsed).toBe(false);
+    // two unkept weeks in a row: lapsed
+    const s = standing(new Set(wk1), today, days);
+    expect(s.lapsed).toBe(true);
+    expect(s.unkeptWeeks).toBe(2);
+    // one study day this week is not yet a kept week
+    expect(standing(new Set([...wk1, "2026-11-23"]), today, days).lapsed).toBe(true);
+    // the second one is: restored at once
+    expect(standing(new Set([...wk1, "2026-11-23", "2026-11-25"]), today, days).lapsed).toBe(false);
+  });
+  it("does not count the open week against you, and tracks kept weeks in a row", () => {
+    const days = [1, 3, 6];
+    const kept = ["2026-11-02", "2026-11-04", "2026-11-09", "2026-11-11", "2026-11-16", "2026-11-18", "2026-11-23", "2026-11-25"];
+    const s = standing(new Set(kept), "2026-11-30", days); // Monday of an empty new week
+    expect(s.lapsed).toBe(false);
+    expect(s.bestKeptRun).toBe(4);
+    expect(standing(new Set(), "2026-11-30", days).lapsed).toBe(false);
   });
   it("counts a streak and forgives one missed day a week", () => {
     const today = "2026-12-10"; // Thursday

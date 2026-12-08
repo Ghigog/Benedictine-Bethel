@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { api, streamPost } from "@/lib/client/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { play } from "@/lib/client/sound";
-import { useReward } from "./Reward";
 import { Mascot } from "./Mascot";
 
 type Stage = "read" | "exercise" | "viva" | "done";
@@ -27,7 +26,6 @@ export function Reader(props: {
   const [err, setErr] = useState<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [focus, setFocus] = useState("");
-  const [toast, fire] = useReward();
   const top = useRef<HTMLDivElement>(null);
   const exCount = props.exercises.length;
   const NEW = exCount + 1;
@@ -44,9 +42,8 @@ export function Reader(props: {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ xp: number; bonus: boolean; already?: boolean }>(`/api/lessons/${props.lessonId}`, "POST", { step });
+      await api(`/api/lessons/${props.lessonId}`, "POST", { step });
       play("stamp");
-      if (r.xp) fire(r.xp, step === "read" ? "Lesson read" : "Exercise done", { bonus: r.bonus, glyph: step === "read" ? "¶" : "✎" });
       setStage(step === "read" ? "exercise" : "viva");
       if (step === "read" && exCount) pick(exCount);
       router.refresh();
@@ -86,7 +83,6 @@ export function Reader(props: {
 
   return (
     <div className="stack" ref={top}>
-      {toast}
       <div className="tabs seg" role="tablist" style={{ gridAutoColumns: "max-content" }}>
         {tabs.map((t, i) => (
           <button key={i} role="tab" aria-selected={tab === i} className={tab === i ? "on" : ""} onClick={() => pick(i)} style={{ padding: "0 14px" }}>

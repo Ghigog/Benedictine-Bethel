@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { api, streamPost } from "@/lib/client/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { play } from "@/lib/client/sound";
-import { useReward } from "./Reward";
 import { UnlockModule } from "./UnlockModule";
 import { ClaudeGate } from "./SettingsPanels";
 
@@ -18,7 +17,6 @@ export function Drafting({ depths, weeklyHours, hasKey }: { depths: Depths; week
   const [made, setMade] = useState<Made | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [toast, fire] = useReward();
   const html = useMemo(() => (text ? renderMarkdown(text) : ""), [text]);
 
   async function draft() {
@@ -32,7 +30,6 @@ export function Drafting({ depths, weeklyHours, hasKey }: { depths: Depths; week
       });
       setMade(r.course as Made);
       play("fanfare");
-      fire(60, "Course drafted", { glyph: "△" });
     } catch (e) {
       setErr((e as Error).message);
       setText(null);
@@ -50,7 +47,6 @@ export function Drafting({ depths, weeklyHours, hasKey }: { depths: Depths; week
   if (made)
     return (
       <div className="stack">
-        {toast}
         <div className="note warm"><b>{made.name}</b> is on your shelf: {made.modules.length} modules{made.totalHours ? `, ${made.totalHours} hours` : ""}.</div>
         {made.modules.map((m, i) => (
           <div key={m.number} className="mod-card" style={{ animationDelay: `${i * 0.06}s` }}>
@@ -68,7 +64,6 @@ export function Drafting({ depths, weeklyHours, hasKey }: { depths: Depths; week
 
   return (
     <div className="stack">
-      {toast}
       {text === null ? (
         <>
           <label className="field">

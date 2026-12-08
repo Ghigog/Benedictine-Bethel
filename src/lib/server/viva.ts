@@ -11,7 +11,6 @@ import { safeName } from "./sources";
 import { getCourse, getLesson, readFile, updateLessonField, Verdict, writeFile } from "./vault";
 import { exampleLesson } from "./generate";
 import { systemPrompt } from "./prompts";
-import { XP } from "../game";
 
 /* The Examination Hall. A Viva Voce is a typed conversation:
    critique and questions first, then one answer at a time with inline feedback
@@ -42,8 +41,6 @@ export type VivaState = {
   verdict: Verdict | null;
   summary: string | null;
   closing: string | null;
-  xp: number;
-  bonus: boolean;
   history: Anthropic.Beta.Messages.BetaMessageParam[];
 };
 
@@ -194,8 +191,6 @@ export async function startViva(lessonId: string, evidence: string, attachments:
     verdict: null,
     summary: null,
     closing: null,
-    xp: 0,
-    bonus: false,
     history: [
       { role: "user", content: first },
       { role: "assistant", content: [{ type: "text", text: JSON.stringify(r) }] },
@@ -334,7 +329,7 @@ ${quote(s.evidence || "(attached files)")}${s.attachments.length ? `\n>\n${s.att
 `;
 }
 
-/** Write the note, check the lesson off on a pass, and pay out XP. */
+/** Write the note and check the lesson off on a pass. Rank and seals follow from the recorded verdict. */
 function finishViva(s: VivaState) {
   const found = getLesson(s.lessonId);
   if (!found) return;
@@ -353,21 +348,16 @@ function finishViva(s: VivaState) {
   writeFile(rel, vivaMarkdown(s));
 
   const passed = s.verdict !== "Re-examine";
-  const xp = s.verdict === "Pass with Distinction" ? XP.distinction : s.verdict === "Pass" ? XP.pass : 30;
-  const r = record("viva", { course: course.name, lesson: lesson.id, xp, meta: { verdict: s.verdict } });
-  s.xp = r.xp;
-  s.bonus = r.bonus;
+  record("viva", { course: course.name, lesson: lesson.id, meta: { verdict: s.verdict } });
   if (!passed) return;
   updateLessonField(lesson, "completed", true);
   const fresh = getCourse(course.slug)!;
   const mod = fresh.modules.find((m) => m.number === module.number)!;
   if (mod.lessons.length && mod.lessons.every((l) => l.completed)) {
-    record("module", { course: course.name, xp: XP.module, meta: { module: mod.number } });
-    s.xp += XP.module;
+    record("module", { course: course.name, meta: { module: mod.number } });
     const known = fresh.modules.filter((m) => m.lessons.length);
     if (known.length === fresh.modules.length && known.every((m) => m.lessons.every((l) => l.completed))) {
-      record("course", { course: course.name, xp: XP.course });
-      s.xp += XP.course;
+      record("course", { course: course.name });
     }
   }
 }

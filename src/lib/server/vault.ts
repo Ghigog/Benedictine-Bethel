@@ -27,6 +27,9 @@ export type Lesson = {
   recoveryText: string | null;
 };
 
+/** One line of a module's References in the syllabus: an Obsidian checkbox. "aside" is `- [-]`, a source you cannot get hold of. */
+export type Reference = { index: number; text: string; state: "open" | "read" | "aside"; line: number };
+
 export type Module = {
   number: number;
   numeral: string;
@@ -35,6 +38,7 @@ export type Module = {
   anchor: string;
   challenge: string;
   heuristic: string;
+  references: Reference[];
   lessons: Lesson[];
   dir: string | null;
 };
@@ -107,13 +111,14 @@ export function parseSyllabus(text: string): { modules: Omit<Module, "lessons" |
   const modules: Omit<Module, "lessons" | "dir">[] = [];
   let cur: Omit<Module, "lessons" | "dir"> | null = null;
   let section = "";
-  for (const raw of lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const raw = lines[li];
     const head = raw.match(/^>\s*\[!\w+\][-+]?\s*Module\s+([IVXLC]+|\d+)\s*[:.\-–]\s*(.+)$/i);
     if (head) {
       const num = /^\d+$/.test(head[1]) ? parseInt(head[1], 10) : fromRoman(head[1]);
       const full = head[2].trim();
       const sub = full.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
-      cur = { number: num, numeral: toRoman(num), title: sub ? sub[1] : full, subtitle: sub ? sub[2] : "", anchor: "", challenge: "", heuristic: "" };
+      cur = { number: num, numeral: toRoman(num), title: sub ? sub[1] : full, subtitle: sub ? sub[2] : "", anchor: "", challenge: "", heuristic: "", references: [] };
       modules.push(cur);
       section = "";
       continue;
@@ -127,7 +132,12 @@ export function parseSyllabus(text: string): { modules: Omit<Module, "lessons" |
     const h = body.match(/^###\s*(.+)/);
     if (h) {
       const k = h[1].toLowerCase();
-      section = k.includes("anchor") ? "anchor" : k.includes("challenge") ? "challenge" : k.includes("heuristic") ? "heuristic" : "";
+      section = k.includes("anchor") ? "anchor" : k.includes("challenge") ? "challenge" : k.includes("heuristic") ? "heuristic" : k.includes("reference") ? "references" : "";
+      continue;
+    }
+    if (section === "references") {
+      const r = body.match(/^\s*[-*]\s+(?:\[([ xX-])\]\s*)?(.+)$/);
+      if (r) cur.references.push({ index: cur.references.length, text: r[2].trim(), state: !r[1] || r[1] === " " ? "open" : r[1] === "-" ? "aside" : "read", line: li });
       continue;
     }
     if (section && body.trim()) {
@@ -182,6 +192,32 @@ function readLesson(course: string, courseSlug: string, moduleNum: number, modul
   };
 }
 
+/** Tick, untick or set aside one reference: the checkbox on its own line of the syllabus, as Obsidian would. */
+export function setReference(course: Course, moduleNumber: number, index: number, state: Reference["state"]) {
+  const ref = course.modules.find((m) => m.number === moduleNumber)?.references[index];
+  if (!ref || !course.syllabusPath) throw new Error("Reference not found.");
+  const lines = read(course.syllabusPath).split("\n");
+  const mark = state === "read" ? "x" : state === "aside" ? "-" : " ";
+  const m = lines[ref.line]?.match(/^(>\s*[-*]\s+)(?:\[[ xX-]\]\s*)?(.*)$/);
+  if (!m) throw new Error("The syllabus has changed. Reload and try again.");
+  lines[ref.line] = `${m[1]}[${mark}] ${m[2]}`;
+  writeFile(course.syllabusPath, lines.join("\n"));
+}
+
+/** The book a reference points into: its italic title, or the text before the first comma. */
+export function referenceBook(text: string): string {
+  const it = text.match(/\*([^*]+)\*/);
+  return (it ? it[1] : text.split(/[,(:]/)[0]).replace(/[.\s]+$/, "").trim();
+}
+
+/** Books read through: every reference to them in the course has been read. */
+export function readingSummary(c: Course): { read: number; total: number; through: string[] } {
+  const all = c.modules.flatMap((m) => m.references);
+  const books = new Map<string, Reference[]>();
+  for (const r of all) books.set(referenceBook(r.text), [...(books.get(referenceBook(r.text)) || []), r]);
+  return { read: all.filter((r) => r.state === "read").length, total: all.length, through: [...books].filter(([, refs]) => refs.every((r) => r.state === "read")).map(([b]) => b) };
+}
+
 export const CAPSTONE_NOTE = "Capstone - Viva Voce.md";
 
 /** The Capstone's name: its first heading, or the first line of a LaTeX title block as the template writes it. */
@@ -232,7 +268,7 @@ function loadCourse(name: string, dirRel: string): Course {
   // module folders not mentioned in the syllabus still count
   for (const [num, dir] of byNum) {
     if (!modules.find((m) => m.number === num))
-      modules.push({ number: num, numeral: toRoman(num), title: `Module ${toRoman(num)}`, subtitle: "", anchor: "", challenge: "", heuristic: "", lessons: [], dir });
+      modules.push({ number: num, numeral: toRoman(num), title: `Module ${toRoman(num)}`, subtitle: "", anchor: "", challenge: "", heuristic: "", references: [], lessons: [], dir });
   }
   modules.sort((a, b) => a.number - b.number);
   for (const mod of modules) {

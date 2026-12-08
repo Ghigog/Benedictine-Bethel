@@ -3,7 +3,7 @@ import { ymd } from "../dates";
 import { rankFor, RETURN_AFTER_DAYS, standing, streak, weekStamps } from "../game";
 import { daysBetween } from "../dates";
 
-export type EventType = "read" | "exercise" | "viva" | "module" | "course" | "capstone" | "return" | "created" | "imported" | "seal";
+export type EventType = "read" | "exercise" | "viva" | "module" | "course" | "capstone" | "reading" | "return" | "created" | "imported" | "seal";
 
 export type GameEvent = { id: number; ts: string; type: EventType; course: string | null; lesson: string | null; xp: number; meta: Record<string, unknown> | null };
 
@@ -47,7 +47,7 @@ export function record(type: EventType, opts: { course?: string | null; lesson?:
     .run(ts, type, opts.course ?? null, opts.lesson ?? null, opts.meta ? JSON.stringify(opts.meta) : null);
 }
 
-const STUDY_TYPES = new Set(["read", "exercise", "viva", "module", "course", "capstone", "created"]);
+const STUDY_TYPES = new Set(["read", "exercise", "viva", "module", "course", "capstone", "reading", "created"]);
 
 export function activeDays(events = allEvents()): Set<string> {
   return new Set(events.filter((e) => STUDY_TYPES.has(e.type)).map((e) => e.ts.slice(0, 10)));

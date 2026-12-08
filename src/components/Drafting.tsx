@@ -6,6 +6,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { play } from "@/lib/client/sound";
 import { useReward } from "./Reward";
 import { UnlockModule } from "./UnlockModule";
+import { ClaudeGate } from "./SettingsPanels";
 
 type Depths = Record<string, { label: string; modules: string; hint: string }>;
 type Made = { slug: string; name: string; modules: { number: number; numeral: string; title: string; subtitle: string }[]; totalHours: number | null };
@@ -43,9 +44,7 @@ export function Drafting({ depths, weeklyHours, hasKey }: { depths: Depths; week
 
   if (!hasKey)
     return (
-      <Link href="/settings#claude" className="note" style={{ color: "inherit" }}>
-        <b style={{ color: "var(--blue)" }}>Set up Claude</b> first. Compass uses Claude to draw up the syllabus.
-      </Link>
+      <ClaudeGate why="Compass uses Claude to draw up the syllabus. Connect it here and you can start straight away." />
     );
 
   if (made)

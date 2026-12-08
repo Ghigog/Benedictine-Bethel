@@ -1,4 +1,5 @@
 "use client";
+import { ClaudeGate } from "./SettingsPanels";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -195,9 +196,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
         <div className="stack enter">
           {stage === "read" && <div className="note">You haven't marked this lesson read yet. You can still sit the Viva Voce if you've done the work.</div>}
           {!hasKey ? (
-            <Link href="/settings#claude" className="note" style={{ color: "inherit" }}>
-              <b style={{ color: "var(--blue)" }}>Set up Claude</b> to sit the Viva Voce. The Examiner is Claude in character.
-            </Link>
+            <ClaudeGate why="The Examiner is Claude in character. Connect it here to sit the Viva Voce." />
           ) : (
             <>
               <label className="field">

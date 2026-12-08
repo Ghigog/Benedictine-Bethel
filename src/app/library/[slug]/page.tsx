@@ -1,5 +1,6 @@
 import { claudeReady } from "@/lib/server/claude";
 import Link from "next/link";
+import { ModuleBrief } from "@/components/ModuleBrief";
 import { notFound } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
@@ -107,8 +108,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                 </div>
               ) : (
                 <div className="pad stack">
-                  {m.anchor && <p className="lbl" style={{ margin: 0 }}><b>Anchor.</b> {m.anchor}</p>}
-                  {m.challenge && <p className="lbl" style={{ margin: 0 }}><b>Challenge.</b> {m.challenge}</p>}
+                  {(m.anchor || m.challenge) && <ModuleBrief anchor={m.anchor} challenge={m.challenge} />}
                   {m === firstLocked ? (
                     <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey={hasKey} auto={want === m.number} />
                   ) : (

@@ -105,6 +105,12 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                       </Link>
                     );
                   })}
+                  {hasKey && !m.lessons.some((l) => l.completed) && (
+                    <div className="pad stack" style={{ gap: 6 }}>
+                      <p className="lbl" style={{ margin: 0 }}>Not happy with these lessons? Claude can write them again from the original prompts. The old ones are kept in a separate folder.</p>
+                      <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey redo />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="pad stack">

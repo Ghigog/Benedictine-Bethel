@@ -283,3 +283,8 @@ export function courseProgress(c: Course): { done: number; total: number; pct: n
   const total = lessons.length + c.modules.filter((m) => m.lessons.length === 0).length * avg;
   return { done, total: Math.round(total), pct: total ? Math.round((done / total) * 100) : 0, modulesDone };
 }
+
+/** Rename a file or folder inside the vault. */
+export function renamePath(fromRel: string, toRel: string) {
+  fs.renameSync(safeVaultPath(fromRel), safeVaultPath(toRel));
+}

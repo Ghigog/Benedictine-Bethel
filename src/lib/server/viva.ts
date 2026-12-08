@@ -10,6 +10,7 @@ import { safeVaultPath } from "./paths";
 import { safeName } from "./sources";
 import { getCourse, getLesson, readFile, updateLessonField, Verdict, writeFile } from "./vault";
 import { exampleLesson } from "./generate";
+import { systemPrompt } from "./prompts";
 import { XP } from "../game";
 
 /* The Examination Hall. A Viva Voce is a typed conversation:
@@ -93,7 +94,7 @@ const CLOSE_SCHEMA = {
 };
 
 function system() {
-  return `${prompt("viva")}\n\n${prompt("tutor")}`;
+  return systemPrompt("viva");
 }
 
 function save(id: string, state: VivaState, status: "open" | "done") {

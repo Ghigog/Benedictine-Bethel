@@ -1,16 +1,19 @@
 # Prompts
 
-These are the university's teaching prompts, adapted from the vault's `02_Prompts` folder.
-Each keeps the original voice and rules. What changed: the app now does the file handling
-(folders, templates, frontmatter, links), so each prompt returns content and the app saves it.
+The teaching prompts are the vault's originals, **word for word**, in `original/` (copied from the vault's
+`02_Prompts`, `01_Templates` and `04_Documentation`). Nothing in them is trimmed or rewritten.
 
-| File | Original | Runs when |
-| --- | --- | --- |
-| `architectus.md` | 1. ARCHITECTUS | You draft a new course at the Drafting Table |
-| `protocolus.md` | 2. PROTOCOLUS | You unlock a module (its lessons are written) |
-| `exercitium.md` | 3. EXERCITIUM | You open a lesson with no exercise, or ask for another |
-| `viva.md` | 4. VIVA VOCE | You sit a Viva Voce in the Examination Hall |
-| `tutor.md` | (new) | Shared voice notes added to every prompt |
+Each Claude call gets: the original prompt, a short note that the app does the file handling, the method document
+(Process for Experiential Pedagogy), the matching template, the Obsidian Structure Reference Guide, and the small
+output adapter in `adapters/` (how to hand the result back to the app). `examples/` holds a finished Civilization
+lesson (with its Exercise I) and Viva Voce: the fixed house standard every new lesson is matched against.
 
-HORARIUM is done by the app itself (plain date maths, redrawn from today), and SIMULACRUM
-waits until after version 1 (text only). Editing a prompt is a normal commit.
+| Original | Runs when |
+| --- | --- |
+| 1. ARCHITECTUS | You draft a new course at the Drafting Table |
+| 2. PROTOCOLUS | You unlock a module: Lesson Map plan, then each lesson file in full |
+| 3. EXERCITIUM | Right after, Exercise I for every lesson; later, any extra exercise you ask for |
+| 4. VIVA VOCE | You sit a Viva Voce in the Examination Hall |
+
+HORARIUM is done by the app itself (plain date maths), and SIMULACRUM waits until after version 1.
+To change how Claude teaches, edit the file in `original/` here (and in the vault, if you keep both).

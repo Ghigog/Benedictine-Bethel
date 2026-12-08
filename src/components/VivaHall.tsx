@@ -10,6 +10,7 @@ import { streamPost, api } from "@/lib/client/api";
 import { renderMarkdown } from "@/lib/markdown";
 import { play } from "@/lib/client/sound";
 import { SEALS } from "@/lib/game";
+import { Writer, clearDraft } from "./Writer";
 
 type Mood = "impressed" | "satisfied" | "unconvinced";
 type Verdict = "Pass with Distinction" | "Pass" | "Re-examine";
@@ -94,6 +95,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
     try {
       const r = await streamPost("/api/viva/start", f, () => {});
       setViva(r.viva as VivaView);
+      clearDraft(`evidence:${lesson.id}`);
       play("pop");
     } catch (e) {
       setErr((e as Error).message);
@@ -187,7 +189,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
   );
 
   return (
-    <Room name="The Examination Hall" doodles="viva" top={top}>
+    <Room name="The Examination Hall" doodles="viva" top={top} roomy>
       {toast}
       {!viva && mode === "past" && past && (
         <div className="stack enter">
@@ -211,10 +213,18 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
             <ClaudeGate why="The Examiner is Claude in character. Connect it here to sit the Viva Voce." />
           ) : (
             <>
-              <label className="field">
+              <div className="field">
                 <span className="lbl">Your evidence of work: what you did, what you found, what went wrong.</span>
-                <textarea className="textarea" rows={8} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="I tried the exercise at the kitchen table. First I…" />
-              </label>
+                <Writer
+                  label="Your evidence of work"
+                  value={evidence}
+                  onChange={setEvidence}
+                  draftKey={`evidence:${lesson.id}`}
+                  minHeight="55vh"
+                  disabled={busy}
+                  placeholder={"## What I did\nI tried the exercise at the kitchen table. First I…\n\n## What went wrong\n…"}
+                />
+              </div>
               <label className="drop" style={{ cursor: "pointer" }}>
                 <input type="file" multiple accept="image/*,application/pdf,.md,.txt" hidden onChange={(e) => setFiles([...(e.target.files || [])])} />
                 {files.length ? files.map((f) => f.name).join(", ") : "Attach photos, a PDF or notes (optional)"}
@@ -243,7 +253,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
                 {x.turns.map((t, j) => (
                   <div key={j} className="chat">
                     {j > 0 && <Ex who="Follow-up" html={md(t.ask)} />}
-                    <div className="msg me">{t.answer}</div>
+                    <Me text={t.answer} />
                     <Ex who={t.mood === "impressed" ? "Impressed" : t.mood === "satisfied" ? "Satisfied" : "Not yet"} html={md(t.feedback)} cls={t.mood === "unconvinced" ? "meh" : "ok"} />
                   </div>
                 ))}
@@ -254,11 +264,11 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
               <>
                 <Ex who="Blind spot" html={md(`**${viva.blindSpot.title}.** ${viva.blindSpot.body}`)} />
                 <Ex who="Timing audit" html={md(viva.timing.ask)} />
-                {viva.timing.answer && <div className="msg me">{viva.timing.answer}</div>}
+                {viva.timing.answer && <Me text={viva.timing.answer} />}
                 {viva.timing.note && <Ex html={md(viva.timing.note)} />}
               </>
             )}
-            {pending && <div className="msg me">{pending}</div>}
+            {pending && <Me text={pending} />}
             {busy && (
               <div className="msg ex">
                 <span className="typing"><i /><i /><i /></span>
@@ -302,25 +312,26 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
 
           {!done && (
             <>
-              <div className="compose">
-                <textarea
-                  ref={box}
-                  rows={2}
+              <div className="field">
+                <span className="lbl">{askTitle ? `Your answer: ${askTitle}` : "Your answer"}</span>
+                <Writer
+                  label="Your answer"
+                  boxRef={box}
                   value={answer}
+                  onChange={setAnswer}
+                  draftKey={`viva:${viva.id}:${viva.current}:${q?.followUp ? "f" : q ? q.turns.length : "t"}`}
+                  minHeight="38vh"
                   disabled={busy}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
-                  }}
-                  placeholder={busy ? "The Examiner is thinking…" : "Your answer"}
-                  aria-label="Your answer"
+                  onSubmit={send}
+                  placeholder={busy ? "The Examiner is thinking…" : "Take the room you need. Headings, lists and **bold** all work."}
+                  footer={
+                    <button className="btn small" disabled={busy || !answer.trim()} onClick={send}>
+                      {busy ? "The Examiner is reading…" : "Send answer"}
+                    </button>
+                  }
                 />
-                <button className="send" disabled={busy || !answer.trim()} onClick={send} aria-label="Send answer">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                </button>
               </div>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <span className="lbl">Ctrl or ⌘ + Enter sends</span>
+              <div className="row" style={{ justifyContent: "flex-end" }}>
                 <button className="btn small alt grey" onClick={abandon} disabled={busy}>Start over</button>
               </div>
               {err && <div className="note err">{err}</div>}
@@ -330,6 +341,14 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
         </div>
       )}
     </Room>
+  );
+}
+
+function Me({ text }: { text: string }) {
+  return (
+    <div className="msg me">
+      <div className="prose" style={{ fontSize: 15 }} dangerouslySetInnerHTML={{ __html: md(text) }} />
+    </div>
   );
 }
 

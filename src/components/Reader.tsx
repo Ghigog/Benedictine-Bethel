@@ -18,6 +18,9 @@ export function Reader(props: {
   hasKey: boolean;
   nextLesson: { id: string; title: string } | null;
   vivaDone: boolean;
+  opening: string;
+  closing: string;
+  reflections: { date: string; after: "read" | "exercise"; text: string }[];
 }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>(props.stage);
@@ -26,6 +29,10 @@ export function Reader(props: {
   const [err, setErr] = useState<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [focus, setFocus] = useState("");
+  // the closing reflection: offered once a step is marked, never required
+  const [ask, setAsk] = useState<"read" | "exercise" | null>(null);
+  const [said, setSaid] = useState("");
+  const [kept, setKept] = useState(props.reflections);
   const top = useRef<HTMLDivElement>(null);
   const exCount = props.exercises.length;
   const NEW = exCount + 1;
@@ -45,8 +52,26 @@ export function Reader(props: {
       await api(`/api/lessons/${props.lessonId}`, "POST", { step });
       play("stamp");
       setStage(step === "read" ? "exercise" : "viva");
+      setAsk(step);
+      setSaid("");
       if (step === "read" && exCount) pick(exCount);
       router.refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function keep() {
+    if (!ask || !said.trim()) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ reflection: { date: string; after: "read" | "exercise"; text: string } }>(`/api/lessons/${props.lessonId}`, "POST", { step: "reflect", after: ask, text: said });
+      setKept((k) => [...k, { ...r.reflection, date: "Today" }]);
+      setAsk(null);
+      play("tap");
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -95,6 +120,18 @@ export function Reader(props: {
           </button>
         )}
       </div>
+
+      {(stage === "read" || stage === "exercise") && !ask && <p className="ora">{props.opening}</p>}
+
+      {ask && (
+        <div className="ora-close enter">
+          <label className="field">
+            <span className="ora">{props.closing}</span>
+            <textarea className="textarea" rows={2} value={said} onChange={(e) => setSaid(e.target.value)} maxLength={1000} placeholder="A line is enough. Or leave it." />
+          </label>
+          {said.trim() && <button className="btn small alt" disabled={busy} onClick={keep}>Keep this with the lesson</button>}
+        </div>
+      )}
 
       {stage === "viva" && (
         <Link href={`/viva/${props.lessonId}`} className="note warm" style={{ color: "inherit" }}>
@@ -166,6 +203,21 @@ export function Reader(props: {
           {props.hasKey ? <button className="btn small alt" onClick={() => pick(NEW)}>Write one</button> : "Set up Claude in Settings to write one."}{" "}
           <button className="btn small alt grey" disabled={busy} onClick={() => mark("exercise")}>I did my own</button>
         </div>
+      )}
+
+      {kept.length > 0 && (
+        <details className="module">
+          <summary><span className="mnum">¶</span><b className="grow">Your reflections</b><span className="pill">{kept.length}</span></summary>
+          <div className="pad stack" style={{ gap: 8 }}>
+            {kept.map((x, i) => (
+              <div key={i}>
+                <div className="lbl">{x.date} · {x.after === "read" ? "after reading" : "after the exercise"}</div>
+                <div>{x.text}</div>
+              </div>
+            ))}
+            <div className="lbl">Kept beside the lesson in your vault. The Examiner reads them at the Viva Voce.</div>
+          </div>
+        </details>
       )}
 
       {err && <div className="note err">{err}</div>}

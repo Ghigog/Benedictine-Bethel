@@ -8,6 +8,7 @@ import { renderMarkdown, splitExercises } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { lessonStage, restingUntil } from "@/lib/server/plan";
 import { niceDate } from "@/lib/dates";
+import { CLOSING_QUESTION, lessonReflections, OPENING_QUESTION } from "@/lib/server/reflections";
 import { allEvents } from "@/lib/server/events";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +72,9 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
         main={r(main)}
         exercises={exercises.map((e) => ({ title: e.title, html: r(e.md) }))}
         hasKey={claudeReady()}
+        opening={OPENING_QUESTION}
+        closing={CLOSING_QUESTION}
+        reflections={lessonReflections(lesson).map((x) => ({ ...x, date: niceDate(x.date) }))}
         nextLesson={nextLesson ? { id: nextLesson.id, title: nextLesson.title } : null}
         vivaDone={!!lesson.vivaPath}
       />

@@ -102,8 +102,24 @@ describe("the Examiner's memory", () => {
     const { examinerRecord } = await import("@/lib/server/memory");
     const { getCourse, readFile } = await import("@/lib/server/vault");
 
+    // a closing reflection is kept beside the lesson, is not itself a lesson, and reaches the Examiner
+    const { addReflection, lessonReflections, reflectionsPath } = await import("@/lib/server/reflections");
+    const l2 = getCourse("pottery")!.modules[0].lessons[1];
+    addReflection(l2, "read", "  Heat changes the clay itself.\nI rushed the reading.  ", "2026-12-07");
+    addReflection(l2, "exercise", "The second firing cracked; I opened the kiln early.", "2026-12-08");
+    expect(reflectionsPath(l2)).toBe("03_Courses/Pottery/Module I/Lesson 2 - Reflections.md");
+    expect(lessonReflections(l2)).toEqual([
+      { date: "2026-12-07", after: "read", text: "Heat changes the clay itself. I rushed the reading." },
+      { date: "2026-12-08", after: "exercise", text: "The second firing cracked; I opened the kiln early." },
+    ]);
+    expect(() => addReflection(l2, "read", "   ")).toThrow();
+    expect(getCourse("pottery")!.modules[0].lessons.map((l) => l.title)).toEqual(["Clay", "Fire"]);
+    expect(allEvents().length).toBe(0); // a reflection is not a study event and earns nothing
+
     let row = await viva.startViva("pottery/i/2", "I fired three pots.", []);
     const opened = calls()[0].input;
+    expect(opened).toContain("<student_reflections");
+    expect(opened).toContain("after the exercise: The second firing cracked; I opened the kiln early.");
     expect(opened).toContain("<examiner_record");
     expect(opened).toContain('<blind_spot lesson="pottery/i/1"');
     expect(opened).toContain("Review drying times");

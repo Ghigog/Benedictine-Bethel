@@ -152,7 +152,7 @@ function readLesson(course: string, courseSlug: string, moduleNum: number, modul
   const m = file.match(LESSON_RE);
   if (!m) return null;
   const title = m[2].trim();
-  if (/^viva voce/i.test(title)) return null;
+  if (/^viva voce/i.test(title) || /^reflections$/i.test(title)) return null; // notes kept beside a lesson, not lessons
   const number = parseInt(m[1], 10);
   const rel = `${moduleDir}/${file}`;
   const text = read(rel);

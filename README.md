@@ -32,6 +32,12 @@ There are no points. The original vault had none, and the measure there was the 
 
 The rules are pure functions in `src/lib/game.ts`.
 
+## What the Examiner remembers, and rest
+
+- **Blind spots carry forward.** Each Viva Voce is shown the blind spots still open from earlier Vivas in the course, read from the notes in the vault, and tests them where the lesson touches one. When a later Viva shows one resolved, the note says so and the Conversion seal is given.
+- **Timing audits are used.** The Examiner estimates your real time against the estimate. The next module's lessons are written with your pace and your open blind spots in front of PROTOCOLUS, as VIVA VOCE asks.
+- **Recovery Periods are kept.** The plan reads each lesson's Recovery Period and does not start the next lesson in that course until it has passed; the hours go to your other courses, and rest days show in the Observatory. A Viva waits for the night after its exercise. Both are advice in the rooms themselves: the door is never locked.
+
 Everything Claude writes is stored as Markdown in the same shape as an Obsidian study vault, so an export opens cleanly in Obsidian.
 
 ## Run it locally

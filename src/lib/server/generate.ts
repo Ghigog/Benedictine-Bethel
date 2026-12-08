@@ -6,7 +6,8 @@ import { toRoman } from "./roman";
 import { listSources } from "./sources";
 import { allLessons, Course, getCourse, getLesson, listCourses, readFile, renamePath, slugify, writeFile } from "./vault";
 import { COURSES } from "./paths";
-import { record } from "./events";
+import { allEvents, record } from "./events";
+import { examinerRecord, recordBlock, recordIsEmpty } from "./memory";
 
 const SYSTEM = (phase: Phase) => systemPrompt(phase);
 
@@ -117,9 +118,15 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
   const ex = exampleLesson();
   const sources = await courseSources(course.name);
   const modName = `Module ${mod.numeral}: ${mod.title}${mod.subtitle ? ` (${mod.subtitle})` : ""}`;
+  // what the Examiner learned about this student so far: VIVA VOCE says to use it for the next Module
+  const memory = examinerRecord(course, allEvents());
+  const remember = recordIsEmpty(memory)
+    ? ""
+    : " The examiner_record holds the Examiner's notes on this student. As VIVA VOCE directs, use its timing audits to set each Temporal Weight by the student's real pace, and where a lesson touches an open blind spot, build its review into that lesson.";
   const context = [
     ...sources,
     { type: "text" as const, text: `<grand_syllabus>\n${syllabus}\n</grand_syllabus>` },
+    ...(remember ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its shape, depth and richness, not its content">\n${ex.main}\n</example_lesson>` },
   ];
   let chars = 0;
@@ -132,7 +139,7 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
     maxTokens: 16000,
     schema: PLAN_SCHEMA,
     onProgress: () => tick(1),
-    content: [...context, { type: "text", text: `Pass 1. The student wishes to tackle ${modName}. Give the Lesson Map plan now.` }],
+    content: [...context, { type: "text", text: `Pass 1. The student wishes to tackle ${modName}. Give the Lesson Map plan now.${remember}` }],
   });
   const L = plan.lessons;
   if (!L.length) throw new Error("Claude didn't plan any lessons. Try again.");
@@ -150,7 +157,7 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
       content: [
         ...context,
         { type: "text", text: `<lesson_map module="${modName}">\n${mapText}\n</lesson_map>` },
-        { type: "text", text: `Pass 2. Write the complete file for Lesson ${i + 1} of ${L.length}: "${l.title}".${i === 0 ? " It is the first lesson." : ""}${i === L.length - 1 ? " It is the last lesson." : ""}` },
+        { type: "text", text: `Pass 2. Write the complete file for Lesson ${i + 1} of ${L.length}: "${l.title}".${i === 0 ? " It is the first lesson." : ""}${i === L.length - 1 ? " It is the last lesson." : ""}${remember}` },
       ],
       onText: (t) => tick(t.length),
     });

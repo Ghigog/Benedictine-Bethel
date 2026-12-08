@@ -18,6 +18,8 @@ export type VivaView = {
   status: "open" | "done";
   lessonId: string;
   opening: string;
+  carried?: { lesson: string; from: string; title: string }[];
+  resolved?: { lesson: string; from: string; title: string }[];
   precision: string;
   deviation: string;
   blindSpot: { title: string; body: string };
@@ -36,7 +38,7 @@ const SEAL_NAMES: Record<string, string> = Object.fromEntries(SEALS.map((s) => [
 
 const md = (s: string) => renderMarkdown(s || "");
 
-export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: LessonInfo; stage: string; open: VivaView | null; past: string | null; hasKey: boolean }) {
+export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }: { lesson: LessonInfo; stage: string; open: VivaView | null; past: string | null; hasKey: boolean; restNote?: string | null }) {
   const router = useRouter();
   const [viva, setViva] = useState<VivaView | null>(open);
   const [mode, setMode] = useState<"intro" | "past">(past && !open ? "past" : "intro");
@@ -198,6 +200,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
       {!viva && mode === "intro" && (
         <div className="stack enter">
           {stage === "read" && <div className="note">You haven't marked this lesson read yet. You can still sit the Viva Voce if you've done the work.</div>}
+          {restNote && <div className="note">{restNote}</div>}
           {!hasKey ? (
             <ClaudeGate why="The Examiner is Claude in character. Connect it here to sit the Viva Voce." />
           ) : (
@@ -224,6 +227,9 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
         <div className="stack">
           <div className="chat" aria-live="polite">
             <Ex html={md(viva.opening)} />
+            {(viva.carried || []).length > 0 && (
+              <div className="lbl">The Examiner has your earlier blind spots to hand: {viva.carried!.map((b) => b.title).join(", ")}.</div>
+            )}
             <Ex who="Critique" html={md(`**Precision.** ${viva.precision}\n\n**Deviation.** ${viva.deviation}`)} />
             {viva.questions.slice(0, Math.min(viva.current + 1, viva.questions.length)).map((x, i) => (
               <div key={i} className="chat">
@@ -276,6 +282,9 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
                 })}
                 <div className={`trow ${rows > viva.questions.length ? "in" : ""}`}><span>Timing</span><span className="lead" /><span>Noted</span></div>
               </div>
+              {(viva.resolved || []).map((b) => (
+                <div key={b.lesson} className="note warm"><b>Blind spot resolved:</b> {b.title}. The Examiner named it in {b.from}.</div>
+              ))}
               {viva.verdict === "Re-examine" && <div className="note">Back to the bench: redo the exercise with the blind spot in mind, then defend it again. Nothing lost.</div>}
               <div className="row2">
                 <Link className="btn" href="/">Back to the desk</Link>

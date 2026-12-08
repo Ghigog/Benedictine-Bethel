@@ -8,6 +8,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { lessonStage } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
+import { ymd } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,17 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
   if (!found) notFound();
   const { lesson, course, module } = found;
   const open = openVivaFor(id);
+  const events = allEvents();
+  const today = ymd(new Date());
+  // the plan leaves a night between the exercise and its Viva; say so, and leave the choice to the student
+  const workedToday = events.some((e) => e.lesson === lesson.id && e.type === "exercise" && e.ts.slice(0, 10) === today);
+  const restNote = workedToday && !open ? "You finished the exercise today. The plan leaves a night before the Viva Voce so the work can settle. You may still go in now." : null;
   const past = lesson.vivaPath ? renderMarkdown(parseDoc(readFile(lesson.vivaPath)).body, { assetUrl: assetUrlFor }) : null;
   return (
     <VivaHall
       lesson={{ id: lesson.id, title: lesson.title, number: lesson.number, numeral: module.numeral, course: course.name, hours: lesson.hours, verdict: lesson.verdict }}
-      stage={lessonStage(lesson, allEvents())}
+      stage={lessonStage(lesson, events)}
+      restNote={restNote}
       open={open ? (publicState(open) as unknown as VivaView) : null}
       past={past}
       hasKey={claudeReady()}

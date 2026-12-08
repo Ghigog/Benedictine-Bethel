@@ -566,3 +566,8 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 [data-theme="dark"] .brief-card.anchor { background: linear-gradient(180deg, rgba(47, 169, 222, 0.1), var(--panel-b) 60%); border-color: rgba(47, 169, 222, 0.35); }
 [data-theme="dark"] .brief-card.challenge { background: linear-gradient(180deg, rgba(224, 165, 38, 0.1), var(--panel-b) 60%); border-color: #5a4a26; }
 [data-theme="dark"] .brief-pass { color: var(--gold-ink); }
+
+/* a lapsed rank is dimmed, never removed; the sprout wilts with it */
+.rankline.lapsed { opacity: 0.55; }
+.rankline.lapsed .fill { filter: grayscale(1); }
+.mascot-btn.wilted svg { filter: saturate(0.35); transform: rotate(-7deg); transform-origin: 50% 90%; }

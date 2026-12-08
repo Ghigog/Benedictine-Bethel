@@ -10,7 +10,7 @@ Seven campus rooms, each with a resident:
 
 | Room | Resident | What it does |
 |---|---|---|
-| Porter's Desk (`/`) | Ding the bell | Today's letter, study stamps, XP, the Return bonus |
+| Porter's Desk (`/`) | Ding the bell | Today's letter, study stamps, your rank |
 | Library (`/library`) | Wormsley the bookworm | Course shelf, modules, lessons, unlock the next module |
 | Reading Room (`/lesson/...`) | | Lesson, exercises, write a new exercise, mark progress |
 | Examination Hall (`/viva/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict |
@@ -20,6 +20,17 @@ Seven campus rooms, each with a resident:
 | Drafting Table (`/new`) | Compass | Draft a new course from a subject and your sources |
 
 The vault's prompt pipeline (`02_Prompts`) lives in `prompts/` as app-ready versions (ARCHITECTUS, PROTOCOLUS, EXERCITIUM, VIVA VOCE, plus the shared tutor voice). HORARIUM is replaced by a deterministic scheduler that always plans from today, so nothing is ever overdue.
+
+## What is rewarded
+
+There are no points. The original vault had none, and the measure there was the Viva Voce verdict.
+
+- **Rank** (Novice to Magister) is earned only by examined work: Vivas passed, modules finished, Capstones defended. Reading, ticking an exercise and drafting a course earn nothing.
+- **Standing.** A week is kept when you studied on all but one of your study days. After two unkept weeks in a row the rank is shown as lapsed; one kept week restores it. Nothing earned is ever removed.
+- **Seals** name virtues and examined work: Perseverance (a pass after a Re-examine), Stability (your hours kept four weeks in a row), and so on.
+- **Stamps and the streak** stay as they were, with one missed day a week forgiven.
+
+The rules are pure functions in `src/lib/game.ts`.
 
 Everything Claude writes is stored as Markdown in the same shape as an Obsidian study vault, so an export opens cleanly in Obsidian.
 
@@ -37,7 +48,7 @@ When the app runs on your own computer you can switch to **Claude Code on this c
 
 ## Data
 
-- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, sources in `06_Sources/`, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, XP events, open Viva sessions).
+- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, sources in `06_Sources/`, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, study events, open Viva sessions).
 - Back up `DATA_DIR` and you have everything.
 
 ## Checks

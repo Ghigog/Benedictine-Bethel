@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { record, hasEvent, XP } from "@/lib/server/events";
+import { record, hasEvent } from "@/lib/server/events";
 import { getLesson } from "@/lib/server/vault";
 import { writeExercise } from "@/lib/server/generate";
 import { fail, ndjson } from "@/lib/server/http";
@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!step) return fail("Unknown step.");
   const { lesson, course } = found;
   // the exercise can be repeated after a Re-examine; reading is credited once
-  if (step === "read" && hasEvent("read", lesson.id)) return NextResponse.json({ xp: 0, bonus: false, already: true });
-  const r = record(step, { course: course.name, lesson: lesson.id, xp: step === "read" ? XP.read : XP.exercise });
-  return NextResponse.json(r);
+  if (step === "read" && hasEvent("read", lesson.id)) return NextResponse.json({ already: true });
+  record(step, { course: course.name, lesson: lesson.id });
+  return NextResponse.json({ ok: true });
 }

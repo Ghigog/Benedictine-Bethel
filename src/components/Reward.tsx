@@ -4,13 +4,13 @@ import { play } from "@/lib/client/sound";
 
 type Toast = { id: number; title: string; sub: string; glyph: string };
 
-/** A small gold toast for XP and seals. Returns [node, fire]. */
-export function useReward(): [React.ReactNode, (xp: number, title: string, opts?: { bonus?: boolean; glyph?: string; sub?: string }) => void] {
+/** A small gold toast for a verdict, a new rank or a new seal. Returns [node, fire]. */
+export function useReward(): [React.ReactNode, (title: string, opts?: { glyph?: string; sub?: string }) => void] {
   const [toast, setToast] = useState<Toast | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fire = useCallback((xp: number, title: string, opts: { bonus?: boolean; glyph?: string; sub?: string } = {}) => {
+  const fire = useCallback((title: string, opts: { glyph?: string; sub?: string } = {}) => {
     if (timer.current) clearTimeout(timer.current);
-    setToast({ id: Date.now(), title, sub: opts.sub ?? (xp ? `+${xp} XP${opts.bonus ? " · Return bonus, doubled" : ""}` : ""), glyph: opts.glyph ?? "✦" });
+    setToast({ id: Date.now(), title, sub: opts.sub ?? "", glyph: opts.glyph ?? "✦" });
     play("seal");
     timer.current = setTimeout(() => setToast(null), 3200);
   }, []);

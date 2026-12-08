@@ -3,7 +3,7 @@ import { ClaudeGate } from "@/components/SettingsPanels";
 import { redirect } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
 import { DeskHeader } from "@/components/DeskTop";
-import { Stamps, XpBar } from "@/components/Stamps";
+import { Stamps, RankLine } from "@/components/Stamps";
 import { deskData, sessionHref, sessionVerb } from "@/lib/server/desk";
 import { getCourse } from "@/lib/server/vault";
 import { niceDate } from "@/lib/dates";
@@ -33,16 +33,16 @@ export default function Desk() {
             </div>
             <Stamps stamps={d.prof.stamps} />
           </div>
-          <XpBar level={d.prof.level.level} pct={d.prof.level.pct} xp={d.prof.xp} />
-          <div className="lbl">{d.prof.level.rank} · {d.prof.level.next - d.prof.xp} XP to level {d.prof.level.level + 1}</div>
+          <RankLine rank={d.prof.rank} lapsed={d.prof.lapsed} />
+          {d.prof.rank.next && <div className="lbl">Next: {d.prof.rank.next.name}. {d.prof.rank.next.hint}</div>}
         </>
       }
     >
       <p className="lbl enter" style={{ fontSize: 14, color: "var(--ink-3)" }}>{d.greet}</p>
 
-      {d.prof.ret.returning && (
-        <div className="note warm enter" style={{ "--sd": ".05s" } as React.CSSProperties}>
-          <b>Return bonus.</b> Your first task today earns double XP. Nothing is overdue: the plan starts from today.
+      {d.prof.lapsed && (
+        <div className="note enter" style={{ "--sd": ".05s" } as React.CSSProperties}>
+          <b>Your rank has lapsed.</b> Two weeks went by without your hours. Keep them for one week and it is restored. Nothing you have done is lost.
         </div>
       )}
 

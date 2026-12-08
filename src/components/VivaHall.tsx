@@ -27,8 +27,6 @@ export type VivaView = {
   verdict: Verdict | null;
   summary: string | null;
   closing: string | null;
-  xp: number;
-  bonus: boolean;
   attachments: { name: string }[];
 };
 
@@ -72,7 +70,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
   useEffect(() => {
     if (!done || !viva) return;
     setRows(0);
-    const n = viva.questions.length + 2;
+    const n = viva.questions.length + 1;
     let i = 0;
     const t = setInterval(() => {
       i++;
@@ -122,8 +120,13 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
           confetti(v.verdict === "Pass with Distinction" ? 70 : 40);
         }
         const seals = (r.newSeals as string[]) || [];
-        setTimeout(() => fire(v.xp, v.verdict === "Re-examine" ? "Back to the bench" : "Viva Voce passed", { bonus: v.bonus, glyph: v.verdict === "Re-examine" ? "↺" : "✦" }), 1200);
-        seals.forEach((s, i) => setTimeout(() => fire(0, `New seal: ${SEAL_NAMES[s] || s}`, { glyph: "★", sub: "Added to your cabinet in the Study" }), 4600 + i * 3400));
+        const newRank = (r.newRank as string | null) || null;
+        const notes: { title: string; glyph: string; sub?: string }[] = [
+          { title: v.verdict === "Re-examine" ? "Back to the bench" : "Viva Voce passed", glyph: v.verdict === "Re-examine" ? "↺" : "✦" },
+          ...(newRank ? [{ title: `New rank: ${newRank}`, glyph: "⚑", sub: "Earned by examined work" }] : []),
+          ...seals.map((s) => ({ title: `New seal: ${SEAL_NAMES[s] || s}`, glyph: "★", sub: "Added to your cabinet in the Study" })),
+        ];
+        notes.forEach((n, i) => setTimeout(() => fire(n.title, { glyph: n.glyph, sub: n.sub }), 1200 + i * 3400));
         router.refresh();
       } else {
         const turns = v.questions.flatMap((x) => x.turns);
@@ -272,7 +275,6 @@ export function VivaHall({ lesson, stage, open, past, hasKey }: { lesson: Lesson
                   );
                 })}
                 <div className={`trow ${rows > viva.questions.length ? "in" : ""}`}><span>Timing</span><span className="lead" /><span>Noted</span></div>
-                <div className={`trow ${rows > viva.questions.length + 1 ? "in" : ""}`}><b>XP</b><span className="lead" /><b style={{ color: "var(--gold-ink)" }}>+{viva.xp}{viva.bonus ? " (doubled)" : ""}</b></div>
               </div>
               {viva.verdict === "Re-examine" && <div className="note">Back to the bench: redo the exercise with the blind spot in mind, then defend it again. Nothing lost.</div>}
               <div className="row2">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Room } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
-import { XpBar } from "@/components/Stamps";
+import { RankLine } from "@/components/Stamps";
 import { profile, allEvents } from "@/lib/server/events";
 import { getSettings } from "@/lib/server/settings";
 import { SEALS, RANKS } from "@/lib/game";
@@ -15,6 +15,7 @@ const SPROUT_LINES = [
   "Leafy and proud. A week of study and counting.",
   "In full bloom. A month of steady study.",
 ];
+const WILTED_LINE = "Wilting. Two weeks went by without your hours. Keep them for one week and it stands up again.";
 
 export default function Study() {
   const s = getSettings();
@@ -24,7 +25,6 @@ export default function Study() {
   const distinctions = events.filter((e) => e.type === "viva" && e.meta?.verdict === "Pass with Distinction").length;
   const hours = Math.round(listCourses().reduce((a, c) => a + c.modules.flatMap((m) => m.lessons).filter((l) => l.completed).reduce((b, l) => b + l.hours, 0), 0));
   const courses = listCourses();
-  const nextRank = RANKS.find(([lvl]) => lvl > p.level.level);
 
   return (
     <Room
@@ -38,14 +38,14 @@ export default function Study() {
             <span className="cloud" style={{ top: 120, width: 50, animationDelay: "-22s" }} />
           </div>
           <div className="row" style={{ marginTop: -70, alignItems: "flex-end", position: "relative" }}>
-            <Mascot kind="sprout" size={110} stage={stage} />
+            <Mascot kind="sprout" size={110} stage={stage} className={p.lapsed ? "wilted" : ""} />
             <div className="grow" style={{ paddingBottom: 6 }}>
               <div className="title-l">{s.name}</div>
-              <div className="lbl">{p.level.rank} · Level {p.level.level}</div>
+              <div className="lbl">{p.rank.rank}{p.lapsed ? " · lapsed" : ""}</div>
             </div>
           </div>
-          <XpBar level={p.level.level} pct={p.level.pct} xp={p.xp} />
-          <div className="lbl">{SPROUT_LINES[stage]}</div>
+          <RankLine rank={p.rank} lapsed={p.lapsed} />
+          <div className="lbl">{p.lapsed ? WILTED_LINE : SPROUT_LINES[stage]}</div>
         </>
       }
     >
@@ -74,11 +74,11 @@ export default function Study() {
       <div className="panel pad stack" style={{ gap: 6 }}>
         <b>Rank</b>
         <p className="lbl" style={{ margin: 0 }}>
-          {p.level.rank} now.{nextRank ? ` ${nextRank[1]} at level ${nextRank[0]}.` : " The top of the ladder. Magister."}
+          {p.rank.rank} now{p.lapsed ? ", lapsed until you keep your hours for a week" : ""}.{p.rank.next ? ` ${p.rank.next.name} next: ${p.rank.next.hint}` : " The top of the ladder."} A rank is earned only by work defended before the Examiner.
         </p>
         <div className="chips">
-          {RANKS.map(([lvl, name]) => (
-            <span key={name} className={`chip ${p.level.level >= lvl ? "on" : ""}`}>{name}</span>
+          {RANKS.map((r, i) => (
+            <span key={r.name} className={`chip ${p.rank.index >= i ? "on" : ""}`} title={r.hint}>{r.name}</span>
           ))}
         </div>
       </div>

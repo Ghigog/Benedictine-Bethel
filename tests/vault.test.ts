@@ -58,7 +58,7 @@ describe("the vault", () => {
       lessonId: "pottery/i/1", evidence: "I built a clay wall.", attachments: [], opening: "Sit.", precision: "Good mix.", deviation: "Skipped drying.",
       blindSpot: { title: "Curing", body: "Review drying times." },
       questions: [{ title: "Load", text: "Why does it crack?", kind: "stress", turns: [{ ask: "Why does it crack?", answer: "Shrinkage.", feedback: "Right.", mood: "satisfied" }], followUp: null }],
-      current: 1, timing: { ask: "How long?", answer: "3 hours", note: "Fair." }, verdict: "Pass", summary: "Sound.", closing: "Go.", xp: 120, bonus: false, history: [],
+      current: 1, timing: { ask: "How long?", answer: "3 hours", note: "Fair." }, verdict: "Pass", summary: "Sound.", closing: "Go.", history: [],
     });
     expect(mod.vault.parseVerdict(md)).toBe("Pass");
     expect(md).toContain("Why does it crack?");
@@ -84,3 +84,29 @@ describe("the vault", () => {
     expect(metaFromName("Meditations.pdf")).toEqual({ title: "Meditations", author: null });
   });
 });
+
+describe("rank and seals from the record", () => {
+  it("reads rank from examined work, pays nothing for taps, and gives Perseverance after a Re-examine", () => {
+    const { record, profile, allEvents } = mod.events;
+    const days = [1, 3, 6];
+    const before = profile(days).rank.index;
+    record("read", { course: "Weaving", lesson: "weaving/i/9", ts: "2026-11-02T10:00:00" });
+    record("exercise", { course: "Weaving", lesson: "weaving/i/9", ts: "2026-11-02T11:00:00" });
+    record("created", { course: "Weaving", ts: "2026-11-02T12:00:00" });
+    expect(profile(days).rank.index).toBe(before); // reading, ticking and drafting earn no rank
+    expect(profile(days).seals.has("perseverance")).toBe(false);
+    record("viva", { course: "Weaving", lesson: "weaving/i/9", meta: { verdict: "Re-examine" }, ts: "2026-11-04T10:00:00" });
+    expect(profile(days).seals.has("perseverance")).toBe(false);
+    record("viva", { course: "Weaving", lesson: "weaving/i/9", meta: { verdict: "Pass" }, ts: "2026-11-09T10:00:00" });
+    const p = profile(days, "2026-11-09");
+    expect(p.seals.has("perseverance")).toBe(true);
+    expect(p.seals.has("architect")).toBe(false);
+    expect(p.rank.index).toBeGreaterThanOrEqual(1);
+    expect(allEvents().every((e) => e.xp === 0)).toBe(true);
+    // three weeks on with no study: the rank is kept but shown as lapsed
+    const later = profile(days, "2026-11-30");
+    expect(later.rank.index).toBe(p.rank.index);
+    expect(later.lapsed).toBe(true);
+  });
+});
+

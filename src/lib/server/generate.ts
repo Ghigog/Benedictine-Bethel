@@ -1,29 +1,25 @@
-import { generateJSON, prompt, sourceBlocks, streamMarkdown } from "./claude";
+import { generateJSON, sourceBlocks, streamMarkdown } from "./claude";
+import { exampleLessonFile, exampleVivaFile, Phase, systemPrompt } from "./prompts";
 import { parseDoc } from "./frontmatter";
 import { splitExercises } from "../markdown";
 import { toRoman } from "./roman";
 import { listSources } from "./sources";
-import { allLessons, Course, getCourse, getLesson, listCourses, readFile, slugify, writeFile } from "./vault";
+import { allLessons, Course, getCourse, getLesson, listCourses, readFile, renamePath, slugify, writeFile } from "./vault";
 import { COURSES } from "./paths";
 import { record } from "./events";
 import { XP } from "../game";
 
-const SYSTEM = (name: string) => `${prompt(name)}\n\n${prompt("tutor")}`;
+const SYSTEM = (phase: Phase) => systemPrompt(phase);
 
-/** The best finished lesson in the vault, used as the model of house style. */
-export function exampleLesson(): { main: string; exercise: string | null; viva: string | null } | null {
-  const lessons = allLessons();
-  const pick =
-    lessons.find((l) => l.completed && l.exerciseCount > 0 && l.vivaPath) ||
-    lessons.find((l) => l.exerciseCount > 0) ||
-    lessons[0];
-  if (!pick) return null;
-  const { body } = parseDoc(readFile(pick.path));
+/** The house standard: a finished lesson from the original vault (Civilization I.1), shipped with the app.
+ *  Fixed on purpose, so a weak generated lesson can never become the model for the next one. */
+export function exampleLesson(): { main: string; exercise: string | null; viva: string | null } {
+  const { body } = parseDoc(exampleLessonFile());
   const { main, exercises } = splitExercises(body);
   return {
     main,
     exercise: exercises[0] ? `# ${exercises[0].title}\n\n${exercises[0].md}` : null,
-    viva: pick.vivaPath ? readFile(pick.vivaPath) : null,
+    viva: exampleVivaFile(),
   };
 }
 
@@ -78,7 +74,7 @@ export async function draftSyllabus(opts: { subject: string; depth: Depth; weekl
 
 /* ---------- PROTOCOLUS: unlock a module ---------- */
 
-const LESSONS_SCHEMA = {
+const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["lessons"],
@@ -88,49 +84,93 @@ const LESSONS_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "hours", "tags", "body"],
+        required: ["title", "hours", "tags", "focus"],
         properties: {
           title: { type: "string" },
           hours: { type: "number" },
           tags: { type: "array", items: { type: "string" } },
-          body: { type: "string" },
+          focus: { type: "string" },
         },
       },
     },
   },
 };
 
-export async function unlockModule(slug: string, moduleNumber: number, onProgress?: (chars: number) => void): Promise<string[]> {
-  const course = getCourse(slug);
+export type UnlockEvent = { type: "stage"; label: string; step: number; steps: number } | { type: "progress"; chars: number };
+
+/** PROTOCOLUS then EXERCITIUM, as in the vault: plan the Lesson Map, write each lesson file in full,
+ *  then append Exercise I to each lesson. */
+export async function unlockModule(slug: string, moduleNumber: number, onEvent: (e: UnlockEvent) => void = () => {}, redo = false): Promise<string[]> {
+  let course = getCourse(slug);
   if (!course) throw new Error("Course not found.");
-  const mod = course.modules.find((m) => m.number === moduleNumber);
+  let mod = course.modules.find((m) => m.number === moduleNumber);
   if (!mod) throw new Error("Module not found in the syllabus.");
+  if (mod.lessons.length && redo && mod.dir) {
+    // keep the old lessons, out of the way: a folder the course map doesn't read
+    if (mod.lessons.some((l) => l.completed)) throw new Error("You've completed lessons in this module, so it can't be rewritten.");
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "");
+    renamePath(mod.dir, `${mod.dir} (replaced ${stamp})`);
+    course = getCourse(slug)!;
+    mod = course.modules.find((m) => m.number === moduleNumber)!;
+  }
   if (mod.lessons.length) throw new Error("This module already has lessons.");
   const syllabus = course.syllabusPath ? readFile(course.syllabusPath) : "";
   const ex = exampleLesson();
-  const out = await generateJSON<{ lessons: { title: string; hours: number; tags: string[]; body: string }[] }>({
+  const sources = await courseSources(course.name);
+  const modName = `Module ${mod.numeral}: ${mod.title}${mod.subtitle ? ` (${mod.subtitle})` : ""}`;
+  const context = [
+    ...sources,
+    { type: "text" as const, text: `<grand_syllabus>\n${syllabus}\n</grand_syllabus>` },
+    { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its shape, depth and richness, not its content">\n${ex.main}\n</example_lesson>` },
+  ];
+  let chars = 0;
+  const tick = (n: number) => onEvent({ type: "progress", chars: (chars += n) });
+
+  onEvent({ type: "stage", label: "Laying out the lessons", step: 0, steps: 1 });
+  const plan = await generateJSON<{ lessons: { title: string; hours: number; tags: string[]; focus: string }[] }>({
     system: SYSTEM("protocolus"),
     effort: "high",
-    maxTokens: 64000,
-    schema: LESSONS_SCHEMA,
-    onProgress,
-    content: [
-      ...await courseSources(course.name),
-      { type: "text", text: `<grand_syllabus>\n${syllabus}\n</grand_syllabus>` },
-      ...(ex ? [{ type: "text" as const, text: `<example_lesson note="house style to match, from another course">\n${ex.main}\n</example_lesson>` }] : []),
-      { type: "text", text: `Break down Module ${mod.numeral}: ${mod.title}${mod.subtitle ? ` (${mod.subtitle})` : ""} into lessons now.` },
-    ],
+    maxTokens: 16000,
+    schema: PLAN_SCHEMA,
+    onProgress: () => tick(1),
+    content: [...context, { type: "text", text: `Pass 1. The student wishes to tackle ${modName}. Give the Lesson Map plan now.` }],
   });
+  const L = plan.lessons;
+  if (!L.length) throw new Error("Claude didn't plan any lessons. Try again.");
+  const steps = 1 + L.length * 2;
+  const mapText = L.map((l, i) => `${i + 1}. ${l.title} (${l.hours} h): ${l.focus}`).join("\n");
+
   const dir = `${course.dir}/Module ${mod.numeral}`;
   const written: string[] = [];
-  out.lessons.forEach((l, i) => {
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i];
+    onEvent({ type: "stage", label: `Writing Lesson ${i + 1}: ${l.title}`, step: 1 + i, steps });
+    const md = await streamMarkdown({
+      system: SYSTEM("protocolus"),
+      effort: "high",
+      content: [
+        ...context,
+        { type: "text", text: `<lesson_map module="${modName}">\n${mapText}\n</lesson_map>` },
+        { type: "text", text: `Pass 2. Write the complete file for Lesson ${i + 1} of ${L.length}: "${l.title}".${i === 0 ? " It is the first lesson." : ""}${i === L.length - 1 ? " It is the last lesson." : ""}` },
+      ],
+      onText: (t) => tick(t.length),
+    });
+    const body = md.replace(/^```(?:markdown)?\s*\n?|\n?```\s*$/g, "").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
     const title = l.title.replace(/[\\/:*?"<>|#^[\]]/g, "").replace(/^Lesson\s+[IVXLC\d]+\s*[:.\-–]\s*/i, "").trim().slice(0, 90) || `Lesson ${i + 1}`;
     const tags = ["lesson", ...l.tags.map((t) => slugify(t)).filter(Boolean)].slice(0, 6);
     const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\n---\n\n`;
     const rel = `${dir}/Lesson ${i + 1} - ${title}.md`;
-    writeFile(rel, fm + l.body.trim() + "\n");
+    writeFile(rel, fm + body + "\n");
     written.push(rel);
-  });
+  }
+
+  // EXERCITIUM: Exercise I for each lesson, appended to its file
+  const fresh = getCourse(slug)!.modules.find((m) => m.number === moduleNumber)!;
+  for (let i = 0; i < fresh.lessons.length; i++) {
+    const lesson = fresh.lessons[i];
+    onEvent({ type: "stage", label: `Writing Exercise I for Lesson ${i + 1}`, step: 1 + L.length + i, steps });
+    await writeExercise(lesson.id, "", (t) => tick(t.length));
+  }
   return written;
 }
 

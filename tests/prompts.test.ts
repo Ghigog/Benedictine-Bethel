@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { systemPrompt } from "@/lib/server/prompts";
+
+const orig = (f: string) => fs.readFileSync(path.join(process.cwd(), "prompts", "original", f), "utf8").trim();
+
+describe("teaching prompts", () => {
+  it.each([
+    ["architectus", "1. ARCHITECTUS.md"],
+    ["protocolus", "2. PROTOCOLUS.md"],
+    ["exercitium", "3. EXERCITIUM.md"],
+    ["viva", "4. VIVA VOCE.md"],
+  ] as const)("%s carries the vault's original prompt word for word", (phase, file) => {
+    const s = systemPrompt(phase);
+    expect(s.startsWith(orig(file))).toBe(true);
+    expect(s).toContain("Obsidian Structure Reference Guide");
+    expect(s).toContain("Process for Experiential Pedagogy");
+  });
+  it("exercises keep the embedded question callouts", () => {
+    expect(systemPrompt("exercitium")).toContain("Embedded Inquiry");
+  });
+});

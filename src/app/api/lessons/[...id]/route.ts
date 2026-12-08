@@ -3,8 +3,10 @@ import { record, hasEvent } from "@/lib/server/events";
 import { getLesson } from "@/lib/server/vault";
 import { writeExercise } from "@/lib/server/generate";
 import { fail, ndjson } from "@/lib/server/http";
+import { addReflection } from "@/lib/server/reflections";
 
 /* POST /api/lessons/<course>/<module>/<n>          { step: "read" | "exercise" }  marks progress
+   POST /api/lessons/<course>/<module>/<n>          { step: "reflect", after, text } keeps a closing reflection
    POST /api/lessons/<course>/<module>/<n>/exercise { focus }                      writes a new exercise (stream) */
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string[] }> }) {
@@ -13,7 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const id = (action === "write" ? parts.slice(0, -1) : parts).join("/");
   const found = getLesson(id);
   if (!found) return fail("Lesson not found.", 404);
-  const body = (await req.json().catch(() => ({}))) as { step?: string; focus?: string };
+  const body = (await req.json().catch(() => ({}))) as { step?: string; focus?: string; after?: string; text?: string };
 
   if (action === "write") {
     return ndjson(async (send) => {
@@ -26,6 +28,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     });
   }
 
+  if (body.step === "reflect") {
+    // kept in the vault beside the lesson; it is not a study event and earns nothing
+    try {
+      return NextResponse.json({ reflection: addReflection(found.lesson, body.after === "exercise" ? "exercise" : "read", String(body.text || "")) });
+    } catch (e) {
+      return fail((e as Error).message);
+    }
+  }
   const step = body.step === "exercise" ? "exercise" : body.step === "read" ? "read" : null;
   if (!step) return fail("Unknown step.");
   const { lesson, course } = found;

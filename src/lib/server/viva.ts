@@ -11,6 +11,7 @@ import { safeVaultPath } from "./paths";
 import { safeName } from "./sources";
 import { CAPSTONE_NOTE, Course, getCourse, getLesson, Lesson, Module, readFile, updateLessonField, Verdict, writeFile } from "./vault";
 import { capstoneHours, capstoneId, modulesComplete } from "./plan";
+import { CLOSING_QUESTION, lessonReflections } from "./reflections";
 import { exampleLesson } from "./generate";
 import { systemPrompt } from "./prompts";
 
@@ -201,6 +202,10 @@ export async function startViva(lessonId: string, evidence: string, attachments:
     subject =
       `<lesson course="${course.name}" module="${lesson.numeral}" number="${lesson.number}" estimate_hours="${lesson.hours}">\n${parseDoc(readFile(lesson.path)).body}\n</lesson>` +
       (last && module.challenge ? `\n<grand_challenge module="${module.numeral}" title="${module.title}">\n${module.challenge}\n</grand_challenge>` : "");
+    // what the student wrote after each session is part of the evidence: someone is listening
+    const said = lessonReflections(lesson);
+    if (said.length)
+      subject += `\n<student_reflections question="${CLOSING_QUESTION}" note="Written by the student after study sessions on this lesson. Part of the evidence of work: weigh the work against what they say they learned and where they say they fell short.">\n${said.map((r) => `- ${r.date}, ${r.after === "read" ? "after reading" : "after the exercise"}: ${r.text}`).join("\n")}\n</student_reflections>`;
     begin =
       "Begin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot." +
       (last && module.challenge

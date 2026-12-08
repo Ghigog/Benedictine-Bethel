@@ -6,7 +6,7 @@ import { Room, CourseCover } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { UnlockModule } from "@/components/UnlockModule";
 import { getCourse, courseProgress, readFile } from "@/lib/server/vault";
-import { lessonStage, Stage } from "@/lib/server/plan";
+import { capstoneState, lessonStage, Stage } from "@/lib/server/plan";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
 import { parseDoc } from "@/lib/server/frontmatter";
@@ -36,6 +36,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const want = Number(unlock) || null;
   const syllabus = course.syllabusPath ? renderMarkdown(parseDoc(readFile(course.syllabusPath)).body, { assetUrl: assetUrlFor }) : null;
   const finish = plan.finish[`course:${course.slug}`];
+  const cap = capstoneState(course, events);
 
   return (
     <Room
@@ -66,7 +67,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
             {course.capstone && (
               <>
                 <span className="trk" />
-                <span className="stn cap" title="Capstone">★</span>
+                <span className={`stn cap ${cap.state === "passed" ? "done" : cap.state === "ready" ? "now" : ""}`} title="Capstone">★</span>
               </>
             )}
           </div>
@@ -97,6 +98,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                         <span className={`stn ${st === "done" ? "done" : ""}`} style={{ width: 22, height: 22, fontSize: 11 }}>{st === "done" ? "✓" : l.number}</span>
                         <span className="grow" style={{ minWidth: 0 }}>
                           <b style={{ fontSize: 15 }}>{l.title}</b>
+                          {m.challenge && l === m.lessons[m.lessons.length - 1] && <span className="lbl" style={{ display: "block", color: "var(--gold-ink)" }}>Grand Challenge</span>}
                           <span className="lbl" style={{ display: "block" }}>
                             {l.hours} h{l.verdict ? ` · ${l.verdict}` : plan.finish[l.id] ? ` · by ${niceDate(plan.finish[l.id])}` : ""}
                           </span>
@@ -127,9 +129,20 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
         })}
 
         {course.capstone && (
-          <div className="panel pad enter">
-            <div className="kicker">Capstone</div>
+          <div className="panel pad stack enter" id="capstone">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="kicker">Capstone</div>
+              <span className={`pill ${cap.state === "passed" ? "gold" : ""}`}>{cap.state === "passed" ? cap.verdict || "Defended" : cap.state === "ready" ? (cap.attempts ? "Back to the bench" : "Ready to defend") : "Locked"}</span>
+            </div>
             <div className="prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(course.capstone) }} />
+            {cap.state === "locked" && <p className="lbl" style={{ margin: 0 }}>The Capstone Defence opens when every module is finished. The course is complete only once the Capstone is defended.</p>}
+            {cap.state === "ready" && (
+              <>
+                <p className="lbl" style={{ margin: 0 }}>Every module is finished. Make the Capstone, then bring it to the Examiner. The course is complete once it is defended.</p>
+                <Link className="btn" href={`/capstone/${course.slug}`}>Defend the Capstone</Link>
+              </>
+            )}
+            {cap.state === "passed" && <Link className="btn alt" href={`/capstone/${course.slug}`}>Read the Examiner's notes</Link>}
           </div>
         )}
 

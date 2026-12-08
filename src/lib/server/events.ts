@@ -47,7 +47,7 @@ export function record(type: EventType, opts: { course?: string | null; lesson?:
     .run(ts, type, opts.course ?? null, opts.lesson ?? null, opts.meta ? JSON.stringify(opts.meta) : null);
 }
 
-const STUDY_TYPES = new Set(["read", "exercise", "viva", "module", "course", "created"]);
+const STUDY_TYPES = new Set(["read", "exercise", "viva", "module", "course", "capstone", "created"]);
 
 export function activeDays(events = allEvents()): Set<string> {
   return new Set(events.filter((e) => STUDY_TYPES.has(e.type)).map((e) => e.ts.slice(0, 10)));
@@ -75,14 +75,15 @@ export function profile(studyDays: number[], today = ymd(new Date())) {
   const gold = new Set(events.filter((e) => e.type === "viva" && e.meta?.verdict === "Pass with Distinction").map((e) => e.ts.slice(0, 10)));
   const st = streak(days, today);
   const passed = events.filter((e) => e.type === "viva" && e.meta?.verdict && e.meta.verdict !== "Re-examine");
-  const work = { vivas: passed.length, modules: events.filter((e) => e.type === "module").length, capstones: events.filter((e) => e.type === "capstone").length };
+  const work = { vivas: passed.length, modules: events.filter((e) => e.type === "module").length, capstones: new Set(events.filter((e) => e.type === "capstone" && e.meta?.verdict && e.meta.verdict !== "Re-examine").map((e) => e.course)).size };
   const seals = new Set(events.filter((e) => e.type === "seal").map((e) => String(e.meta?.id)));
   // derive seals that follow from history
   if (passed.length) seals.add("first-lesson");
   if (passed.some((e) => e.meta?.verdict === "Pass with Distinction")) seals.add("first-distinction");
   if (events.some((e) => e.type === "viva" && Array.isArray(e.meta?.resolved) && (e.meta!.resolved as unknown[]).length)) seals.add("conversion");
   if (events.some((e) => e.type === "module")) seals.add("module");
-  if (events.some((e) => e.type === "course")) seals.add("course");
+  // Graduate: a Capstone defended, not merely every lesson passed
+  if (work.capstones > 0) seals.add("course");
   // Perseverance: a lesson sent back to the bench and later passed
   const reexamined = new Set<string>();
   for (const e of events) {

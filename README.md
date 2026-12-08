@@ -13,7 +13,7 @@ Seven campus rooms, each with a resident:
 | Porter's Desk (`/`) | Ding the bell | Today's letter, study stamps, your rank |
 | Library (`/library`) | Wormsley the bookworm | Course shelf, modules, lessons, unlock the next module |
 | Reading Room (`/lesson/...`) | | Lesson, exercises, write a new exercise, mark progress |
-| Examination Hall (`/viva/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict |
+| Examination Hall (`/viva/...`, `/capstone/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict. Also the Capstone Defence |
 | Observatory (`/week`) | Tick the clock | The plan, study days and hours, write deadlines into lessons |
 | Archive (`/archive`) | Drawers | Sources per course (PDF, Markdown, notes), export |
 | Study (`/study`) | Sprout | Rank, streak plant, seal cabinet, stats |
@@ -31,6 +31,12 @@ There are no points. The original vault had none, and the measure there was the 
 - **Stamps and the streak** stay as they were, with one missed day a week forgiven.
 
 The rules are pure functions in `src/lib/game.ts`.
+
+## Finishing the work
+
+- **A module ends in its Grand Challenge.** As in the vault, the last lesson of a module is the Challenge the syllabus sets. Its Viva Voce is shown that Challenge and judges the work against it.
+- **A course ends in a Capstone Defence.** When every module is finished the Capstone opens (`/capstone/<course>`), with time for it in the plan. The Examiner has the Capstone, every module's Challenge and every blind spot still open. The note is saved as `Capstone - Viva Voce.md` in the course folder.
+- **Graduate, Professor and Magister come only from a defended Capstone.** A Re-examine loses nothing.
 
 ## What the Examiner remembers, and rest
 

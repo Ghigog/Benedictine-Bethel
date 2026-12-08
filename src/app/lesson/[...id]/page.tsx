@@ -27,6 +27,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const image = lesson.image ? assetUrlFor(lesson.image) : null;
   const idx = module.lessons.findIndex((l) => l.id === lesson.id);
   const nextLesson = module.lessons[idx + 1] || null;
+  // as in the vault, the last lesson of a module is where its Grand Challenge is met
+  const isChallenge = !nextLesson && !!module.challenge;
 
   return (
     <Room
@@ -51,6 +53,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
               );
             })}
           </div>
+          {isChallenge && <div className="lbl" style={{ color: "var(--gold-ink)", fontWeight: 800 }}>Grand Challenge · the module is finished when this lesson's Viva Voce is passed</div>}
           {lesson.verdict && <div className="pill gold" style={{ alignSelf: "flex-start" }}>{lesson.verdict}</div>}
           {rest && (
             <div className="note">

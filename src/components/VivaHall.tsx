@@ -38,7 +38,7 @@ const SEAL_NAMES: Record<string, string> = Object.fromEntries(SEALS.map((s) => [
 
 const md = (s: string) => renderMarkdown(s || "");
 
-export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }: { lesson: LessonInfo; stage: string; open: VivaView | null; past: string | null; hasKey: boolean; restNote?: string | null }) {
+export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, capstone = null }: { lesson: LessonInfo; stage: string; open: VivaView | null; past: string | null; hasKey: boolean; restNote?: string | null; capstone?: { brief: string; back: string } | null }) {
   const router = useRouter();
   const [viva, setViva] = useState<VivaView | null>(open);
   const [mode, setMode] = useState<"intro" | "past">(past && !open ? "past" : "intro");
@@ -124,7 +124,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }:
         const seals = (r.newSeals as string[]) || [];
         const newRank = (r.newRank as string | null) || null;
         const notes: { title: string; glyph: string; sub?: string }[] = [
-          { title: v.verdict === "Re-examine" ? "Back to the bench" : "Viva Voce passed", glyph: v.verdict === "Re-examine" ? "↺" : "✦" },
+          { title: v.verdict === "Re-examine" ? "Back to the bench" : capstone ? "Capstone defended" : "Viva Voce passed", glyph: v.verdict === "Re-examine" ? "↺" : "✦" },
           ...(newRank ? [{ title: `New rank: ${newRank}`, glyph: "⚑", sub: "Earned by examined work" }] : []),
           ...seals.map((s) => ({ title: `New seal: ${SEAL_NAMES[s] || s}`, glyph: "★", sub: "Added to your cabinet in the Study" })),
         ];
@@ -157,7 +157,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }:
       <div className="examiner-wrap">
         <Mascot kind="examiner" size={128} mood={lastMood} busy={busy} />
         <div className="grow" style={{ minWidth: 0 }}>
-          <div className="kicker">{lesson.course} · {lesson.numeral}.{lesson.number}</div>
+          <div className="kicker">{lesson.course} · {capstone ? "Capstone Defence" : `${lesson.numeral}.${lesson.number}`}</div>
           <div className="title-l" style={{ fontSize: 18 }}>{lesson.title}</div>
           {asking ? (
             <>
@@ -171,7 +171,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }:
           ) : done ? (
             <div className="q" style={{ marginTop: 8 }}>{viva?.closing}</div>
           ) : (
-            <div className="q" style={{ marginTop: 8 }}>{busy ? "Reading your work…" : mode === "past" ? "Your last examination is on file." : "Bring me your work, and we'll talk it through."}</div>
+            <div className="q" style={{ marginTop: 8 }}>{busy ? "Reading your work…" : mode === "past" ? "Your last examination is on file." : capstone ? "Bring me the finished Capstone. We'll go through the whole course." : "Bring me your work, and we'll talk it through."}</div>
           )}
         </div>
       </div>
@@ -201,6 +201,12 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }:
         <div className="stack enter">
           {stage === "read" && <div className="note">You haven't marked this lesson read yet. You can still sit the Viva Voce if you've done the work.</div>}
           {restNote && <div className="note">{restNote}</div>}
+          {capstone && (
+            <details className="module">
+              <summary><span className="mnum">★</span><b className="grow">The Capstone, as the syllabus sets it</b></summary>
+              <div className="pad prose" dangerouslySetInnerHTML={{ __html: capstone.brief }} />
+            </details>
+          )}
           {!hasKey ? (
             <ClaudeGate why="The Examiner is Claude in character. Connect it here to sit the Viva Voce." />
           ) : (
@@ -285,10 +291,11 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null }:
               {(viva.resolved || []).map((b) => (
                 <div key={b.lesson} className="note warm"><b>Blind spot resolved:</b> {b.title}. The Examiner named it in {b.from}.</div>
               ))}
-              {viva.verdict === "Re-examine" && <div className="note">Back to the bench: redo the exercise with the blind spot in mind, then defend it again. Nothing lost.</div>}
+              {viva.verdict === "Re-examine" && <div className="note">{capstone ? "Back to the bench: take the Capstone further with the blind spot in mind, then defend it again. Nothing lost." : "Back to the bench: redo the exercise with the blind spot in mind, then defend it again. Nothing lost."}</div>}
+              {capstone && viva.verdict && viva.verdict !== "Re-examine" && <div className="note warm"><b>The course is complete.</b> You finished the work and defended it.</div>}
               <div className="row2">
                 <Link className="btn" href="/">Back to the desk</Link>
-                <Link className="btn alt" href={`/lesson/${lesson.id}`}>Lesson</Link>
+                <Link className="btn alt" href={capstone ? capstone.back : `/lesson/${lesson.id}`}>{capstone ? "Course" : "Lesson"}</Link>
               </div>
             </div>
           )}

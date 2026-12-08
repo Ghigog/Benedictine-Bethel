@@ -21,6 +21,33 @@ export function lessonStage(l: Lesson, events: GameEvent[]): Stage {
   return "read";
 }
 
+export function capstoneId(slug: string): string {
+  return `${slug}/capstone`;
+}
+
+/** Every module in the syllabus written and every lesson passed: the course's work is done but for the Capstone. */
+export function modulesComplete(c: Course): boolean {
+  const withLessons = c.modules.filter((m) => m.lessons.length);
+  return c.modules.length > 0 && withLessons.length === c.modules.length && withLessons.every((m) => m.lessons.every((l) => l.completed));
+}
+
+export type CapstoneState = { state: "none" | "locked" | "ready" | "passed"; verdict: string | null; attempts: number };
+
+/** The Capstone opens when the last module is finished, and the course is complete only once it is defended. */
+export function capstoneState(c: Course, events: GameEvent[]): CapstoneState {
+  if (!c.capstone) return { state: "none", verdict: null, attempts: 0 };
+  const mine = events.filter((e) => e.type === "capstone" && e.course === c.name);
+  const last = mine[mine.length - 1];
+  const verdict = last?.meta?.verdict ? String(last.meta.verdict) : c.capstoneVerdict;
+  if (mine.some((e) => e.meta?.verdict && e.meta.verdict !== "Re-examine") || (c.capstoneVerdict && c.capstoneVerdict !== "Re-examine")) return { state: "passed", verdict, attempts: mine.length };
+  return { state: modulesComplete(c) ? "ready" : "locked", verdict: verdict || null, attempts: mine.length };
+}
+
+/** Hours the plan sets aside for the Capstone work: about a tenth of the course, within reason. */
+export function capstoneHours(c: Course): number {
+  return Math.min(20, Math.max(4, Math.round((c.totalHours || 80) * 0.1)));
+}
+
 export function orderedCourses(courses = listCourses()): Course[] {
   const s = getSettings();
   const active = s.activeCourses.length ? courses.filter((c) => s.activeCourses.includes(c.name)) : courses;
@@ -53,6 +80,12 @@ export function courseQueue(c: Course, events: GameEvent[]): PlanTask[] {
       const worked = st === "viva" ? [...events].reverse().find((e) => e.lesson === l.id && e.type === "exercise") : null;
       q.push({ ...base, kind: "viva", lessonId: l.id, module: m.number, title: l.title, hours: 0.5, ...(worked ? { notBefore: addDays(worked.ts.slice(0, 10), 1) } : {}) });
     }
+  }
+  const cap = capstoneState(c, events);
+  if (cap.state === "ready") {
+    const id = capstoneId(c.slug);
+    q.push({ ...base, kind: "capstone", lessonId: id, module: c.modules.length + 1, title: c.capstoneTitle || "The Final Capstone", hours: capstoneHours(c) });
+    q.push({ ...base, kind: "defence", lessonId: id, module: c.modules.length + 1, title: c.capstoneTitle || "The Final Capstone", hours: 0.75 });
   }
   const next = c.modules.find((m) => m.number > lastWithLessons && m.lessons.length === 0);
   if (next) q.push({ ...base, kind: "unlock", lessonId: null, module: next.number, title: `Module ${next.numeral}: ${next.title}`, hours: 0.25 });

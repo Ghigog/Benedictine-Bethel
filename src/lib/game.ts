@@ -136,12 +136,12 @@ export const SEALS: SealDef[] = [
   { id: "first-distinction", name: "First Distinction", hint: "Earn a Pass with Distinction.", glyph: "★" },
   { id: "perseverance", name: "Perseverance", hint: "Pass a Viva Voce after a Re-examine.", glyph: "↟" },
   { id: "conversion", name: "Conversion", hint: "Resolve an earlier blind spot in a later Viva Voce.", glyph: "⟲" },
-  { id: "module", name: "Module Master", hint: "Finish every lesson in a module.", glyph: "M" },
+  { id: "module", name: "Module Master", hint: "Finish a module, its Grand Challenge included.", glyph: "M" },
   { id: "streak-7", name: "Week of Study", hint: "Keep a 7 day streak.", glyph: "7" },
   { id: "stability", name: "Stability", hint: "Keep your hours four weeks in a row.", glyph: "▣" },
   { id: "mornings", name: "Early Riser", hint: "Study before 9 am on five days.", glyph: "☀" },
   { id: "return", name: "Welcome Back", hint: "Come back after a break and study.", glyph: "↺" },
-  { id: "course", name: "Graduate", hint: "Complete a whole course.", glyph: "◎" },
+  { id: "course", name: "Graduate", hint: "Defend a course's Capstone.", glyph: "◎" },
 ];
 
 /** Days away after which the app greets you as returning . */

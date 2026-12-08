@@ -8,7 +8,8 @@
     "start": "next start -p ${PORT:-3000}",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "import-books": "tsx scripts/import-local.ts"
+    "import-books": "tsx scripts/import-local.ts",
+    "import-vault": "tsx scripts/import-vault.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

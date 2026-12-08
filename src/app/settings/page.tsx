@@ -36,8 +36,11 @@ export default function SettingsPage() {
         <NameField value={s.name} />
         <Appearance />
       </Section>
+      <Section id="vault" title="Bring in your Obsidian vault">
+        <ImportPanel kind="vault" defaultRepo={process.env.VAULT_REPO || ""} />
+      </Section>
       <Section id="import" title="Bring in your books">
-        <ImportPanel defaultRepo={process.env.SOURCES_REPO || process.env.VAULT_REPO || ""} />
+        <ImportPanel defaultRepo={process.env.SOURCES_REPO || ""} />
       </Section>
       <Section id="export" title="Export">
         <p className="lbl" style={{ margin: 0 }}>Download every course, lesson, Viva Voce and source as Markdown, ready for Obsidian.</p>

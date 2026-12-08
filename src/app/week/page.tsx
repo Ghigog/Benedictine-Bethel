@@ -5,7 +5,7 @@ import { Rhythm, RedrawButton } from "@/components/Rhythm";
 import { currentPlan, orderedCourses } from "@/lib/server/plan";
 import { getSettings } from "@/lib/server/settings";
 import { sessionHref, sessionVerb } from "@/lib/server/desk";
-import { addDays, niceDate, ymd } from "@/lib/dates";
+import { addDays, niceDate, weekday, ymd } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,15 @@ export default function Week() {
   const soon = plan.sessions.filter((x) => x.date <= horizon);
   const byDate = new Map<string, typeof soon>();
   for (const x of soon) byDate.set(x.date, [...(byDate.get(x.date) || []), x]);
+  // Recovery Periods are part of the rule: show the study days a course spends resting
+  const restByDate = new Map<string, typeof plan.rests>();
+  for (const r of plan.rests) {
+    for (let d = r.from; d < r.until && d <= horizon; d = addDays(d, 1)) {
+      if (d < today || !s.studyDays.includes(weekday(d))) continue;
+      restByDate.set(d, [...(restByDate.get(d) || []), r]);
+    }
+  }
+  const dates = [...new Set([...byDate.keys(), ...restByDate.keys()])].sort();
   // little coloured dots round Tick's face: one per session this week
   const week = plan.sessions.filter((x) => x.date <= addDays(today, 6));
   const dots = week.slice(0, 12).map((x, i) => ({ color: x.color, angle: (i / Math.max(1, Math.min(12, week.length))) * 360 }));
@@ -54,7 +63,7 @@ export default function Week() {
       </div>
 
       <div className="stack">
-        {[...byDate.entries()].map(([date, list]) => (
+        {dates.map((date) => [date, byDate.get(date) || []] as const).map(([date, list]) => (
           <div key={date} className="stack" style={{ gap: 8 }}>
             <div className="dayhead">{date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : niceDate(date)}</div>
             {list.map((x, i) => (
@@ -65,6 +74,15 @@ export default function Week() {
                   <div className="lbl">{x.course} · {sessionVerb(x)} · {x.minutes} min</div>
                 </div>
               </Link>
+            ))}
+            {(restByDate.get(date) || []).map((r, i) => (
+              <div key={`rest-${i}`} className="sess rest">
+                <i style={{ background: r.color, opacity: 0.4 }} />
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <b>Rest</b>
+                  <div className="lbl">{r.course} · Recovery Period after {r.after} · study resumes {niceDate(r.until)}</div>
+                </div>
+              </div>
             ))}
           </div>
         ))}

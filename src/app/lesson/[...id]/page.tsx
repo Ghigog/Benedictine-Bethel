@@ -6,7 +6,8 @@ import { getLesson, readFile } from "@/lib/server/vault";
 import { parseDoc } from "@/lib/server/frontmatter";
 import { renderMarkdown, splitExercises } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
-import { lessonStage } from "@/lib/server/plan";
+import { lessonStage, restingUntil } from "@/lib/server/plan";
+import { niceDate } from "@/lib/dates";
 import { allEvents } from "@/lib/server/events";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,10 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const { body } = parseDoc(readFile(lesson.path));
   const { main, exercises } = splitExercises(body);
   const r = (md: string) => renderMarkdown(md, { assetUrl: assetUrlFor });
-  const stage = lessonStage(lesson, allEvents());
+  const events = allEvents();
+  const stage = lessonStage(lesson, events);
+  // still inside the Recovery Period of the lesson before? Say so; the door stays open
+  const rest = stage === "read" ? restingUntil(course, lesson.id, events) : null;
   const image = lesson.image ? assetUrlFor(lesson.image) : null;
   const idx = module.lessons.findIndex((l) => l.id === lesson.id);
   const nextLesson = module.lessons[idx + 1] || null;
@@ -48,6 +52,12 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
             })}
           </div>
           {lesson.verdict && <div className="pill gold" style={{ alignSelf: "flex-start" }}>{lesson.verdict}</div>}
+          {rest && (
+            <div className="note">
+              <b>Rest until {niceDate(rest.until)}.</b> The lesson before this one, {rest.after}, asks for a Recovery Period{rest.text ? `: ${rest.text.replace(/[.\s]+$/, "")}` : ""}. The plan keeps it. You may begin early if you choose.
+            </div>
+          )}
+          {lesson.recoveryText && stage !== "read" && <div className="lbl">Recovery Period after this lesson: {lesson.recoveryText}</div>}
         </>
       }
     >

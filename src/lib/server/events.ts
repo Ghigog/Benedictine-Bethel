@@ -80,6 +80,7 @@ export function profile(studyDays: number[], today = ymd(new Date())) {
   // derive seals that follow from history
   if (passed.length) seals.add("first-lesson");
   if (passed.some((e) => e.meta?.verdict === "Pass with Distinction")) seals.add("first-distinction");
+  if (events.some((e) => e.type === "viva" && Array.isArray(e.meta?.resolved) && (e.meta!.resolved as unknown[]).length)) seals.add("conversion");
   if (events.some((e) => e.type === "module")) seals.add("module");
   if (events.some((e) => e.type === "course")) seals.add("course");
   // Perseverance: a lesson sent back to the bench and later passed

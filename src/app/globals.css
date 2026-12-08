@@ -571,3 +571,6 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .rankline.lapsed { opacity: 0.55; }
 .rankline.lapsed .fill { filter: grayscale(1); }
 .mascot-btn.wilted svg { filter: saturate(0.35); transform: rotate(-7deg); transform-origin: 50% 90%; }
+
+/* a Recovery Period in the plan: part of the rule, not a gap */
+.sess.rest { opacity: 0.75; border-style: dashed; box-shadow: none; cursor: default; }

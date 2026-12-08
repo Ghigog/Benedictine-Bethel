@@ -3,6 +3,7 @@ import path from "node:path";
 import { COURSES, safeVaultPath, vaultDir } from "./paths";
 import { asDate, asNumber, parseDoc, setField, wikiTarget } from "./frontmatter";
 import { fromRoman, toRoman } from "./roman";
+import { parseRecovery } from "../recovery";
 
 export type Verdict = "Pass with Distinction" | "Pass" | "Re-examine";
 
@@ -22,6 +23,8 @@ export type Lesson = {
   exerciseCount: number;
   vivaPath: string | null;
   verdict: Verdict | null;
+  recoveryHours: number | null; // the lesson's Recovery Period, before the next lesson
+  recoveryText: string | null;
 };
 
 export type Module = {
@@ -153,6 +156,7 @@ function readLesson(course: string, courseSlug: string, moduleNum: number, modul
   const { data, body } = parseDoc(text);
   const vivaFile = all.find((f) => new RegExp(`^Lesson\\s+${number}\\s*-\\s*Viva Voce\\.md$`, "i").test(f));
   const vivaPath = vivaFile ? `${moduleDir}/${vivaFile}` : null;
+  const recovery = parseRecovery(body.split(/^#\s+Exercise\s+[IVXLC]+\b/im)[0]);
   const exerciseCount = (body.match(/^#\s+Exercise\s+[IVXLC]+\b/gim) || []).length;
   return {
     id: `${courseSlug}/${toRoman(moduleNum).toLowerCase()}/${number}`,
@@ -170,6 +174,8 @@ function readLesson(course: string, courseSlug: string, moduleNum: number, modul
     exerciseCount,
     vivaPath,
     verdict: vivaPath ? parseVerdict(read(vivaPath)) : null,
+    recoveryHours: recovery ? recovery.hours : null,
+    recoveryText: recovery ? recovery.text : null,
   };
 }
 

@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { generateJSON, prompt } from "./claude";
 import { getDb } from "./db";
-import { nowTs, record } from "./events";
+import { allEvents, nowTs, record } from "./events";
+import { examinerRecord, recordBlock } from "./memory";
 import { parseDoc } from "./frontmatter";
 import { safeVaultPath } from "./paths";
 import { safeName } from "./sources";
@@ -41,6 +42,11 @@ export type VivaState = {
   verdict: Verdict | null;
   summary: string | null;
   closing: string | null;
+  /** Open blind spots from earlier Vivas that the Examiner was shown at the start. */
+  carried?: { lesson: string; from: string; title: string }[];
+  /** Those of them this examination showed to be resolved. */
+  resolved?: { lesson: string; from: string; title: string }[];
+  timeRatio?: number | null;
   history: Anthropic.Beta.Messages.BetaMessageParam[];
 };
 
@@ -81,9 +87,15 @@ const GRADE_SCHEMA = {
 const CLOSE_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["timingNote", "verdict", "summary", "closing"],
+  required: ["timingNote", "timeRatio", "verdict", "summary", "closing", "resolved"],
   properties: {
     timingNote: { type: "string", description: "One or two sentences on the timing answer, to calibrate future estimates." },
+    timeRatio: { type: "number", description: "The student's actual time divided by the estimate, as best the timing answer allows (1.5 means half as long again). Use 1 if the answer does not say." },
+    resolved: {
+      type: "array",
+      description: "The lesson attribute of each open blind spot in your examiner_record that this examination showed the student has now resolved. Empty if none, or if there was no record.",
+      items: { type: "string" },
+    },
     verdict: { type: "string", enum: ["Pass with Distinction", "Pass", "Re-examine"] },
     summary: { type: "string", description: "One or two sentences: the qualitative reason for the mark." },
     closing: { type: "string", description: "One short spoken line to end the exam, in character." },
@@ -153,13 +165,19 @@ export async function startViva(lessonId: string, evidence: string, attachments:
   const { lesson, course } = found;
   const lessonText = parseDoc(readFile(lesson.path)).body;
   const ex = exampleLesson();
+  const memory = examinerRecord(course, allEvents());
   const first: Anthropic.Beta.Messages.BetaContentBlockParam[] = [
     ...(ex?.viva ? [{ type: "text" as const, text: `<example_viva note="a finished Viva Voce from another lesson; match its rigour, not its content">\n${ex.viva}\n</example_viva>` }] : []),
     { type: "text", text: `<lesson course="${course.name}" module="${lesson.numeral}" number="${lesson.number}" estimate_hours="${lesson.hours}">\n${lessonText}\n</lesson>` },
+    ...(memory.open.length || memory.timing.length ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     ...attachmentBlocks(attachments),
     {
       type: "text",
-      text: `<evidence_of_work>\n${evidence || "(The student attached files instead of writing a summary.)"}\n</evidence_of_work>\n\nBegin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot.`,
+      text:
+        `<evidence_of_work>\n${evidence || "(The student attached files instead of writing a summary.)"}\n</evidence_of_work>\n\nBegin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot.` +
+        (memory.open.length
+          ? " Your examiner_record lists blind spots you named earlier that are still open. Where this lesson's work touches one, use one of your questions to test whether the student has dealt with it. Do not re-examine earlier lessons otherwise."
+          : ""),
     },
   ];
   const r = await generateJSON<{ opening: string; precision: string; deviation: string; questions: { title: string; text: string }[]; probe: string; blindSpotTitle: string; blindSpot: string }>({
@@ -191,6 +209,9 @@ export async function startViva(lessonId: string, evidence: string, attachments:
     verdict: null,
     summary: null,
     closing: null,
+    carried: memory.open.map((b) => ({ lesson: b.lesson, from: b.from, title: b.title })),
+    resolved: [],
+    timeRatio: null,
     history: [
       { role: "user", content: first },
       { role: "assistant", content: [{ type: "text", text: JSON.stringify(r) }] },
@@ -233,8 +254,8 @@ export async function answerViva(id: string, answer: string): Promise<VivaRow> {
 
   // timing audit, then the verdict
   s.timing.answer = text;
-  const user = `Timing audit. ${s.timing.ask}\n\nThe student's answer:\n${text}\n\nNow give the timing note and the Final Verdict for the whole examination.`;
-  const c = await generateJSON<{ timingNote: string; verdict: Verdict; summary: string; closing: string }>({
+  const user = `Timing audit. ${s.timing.ask}\n\nThe student's answer:\n${text}\n\nNow give the timing note and the Final Verdict for the whole examination.${(s.carried || []).length ? " Say also which open blind spots from your examiner_record, if any, the student has now shown to be resolved." : ""}`;
+  const c = await generateJSON<{ timingNote: string; timeRatio?: number; verdict: Verdict; summary: string; closing: string; resolved?: string[] }>({
     system: system(),
     history: s.history,
     content: [{ type: "text", text: user }],
@@ -247,6 +268,10 @@ export async function answerViva(id: string, answer: string): Promise<VivaRow> {
   s.verdict = c.verdict;
   s.summary = c.summary;
   s.closing = c.closing;
+  s.timeRatio = typeof c.timeRatio === "number" && c.timeRatio > 0 ? +Math.min(5, c.timeRatio).toFixed(2) : null;
+  // only blind spots the Examiner was actually shown can be resolved
+  const named = new Set((c.resolved || []).map(String));
+  s.resolved = (s.carried || []).filter((b) => named.has(b.lesson));
   finishViva(s);
   save(id, s, "done");
   return { id, status: "done", state: s };
@@ -321,7 +346,7 @@ ${s.blindSpot.body.trim()}
 ${(s.timing.answer || "").trim()}
 
 ==**Examiner's Note:** ${(s.timing.note || "").replace(/\s*\n\s*/g, " ")}==
-
+${(s.resolved || []).length ? `\n---\n\n# Earlier Blind Spots\n\n> [!success] Resolved in this examination\n${s.resolved!.map((b) => `> - **${b.title}** (${b.from})`).join("\n")}\n` : ""}
 ---
 
 > [!abstract]- Evidence of Work
@@ -348,7 +373,11 @@ function finishViva(s: VivaState) {
   writeFile(rel, vivaMarkdown(s));
 
   const passed = s.verdict !== "Re-examine";
-  record("viva", { course: course.name, lesson: lesson.id, meta: { verdict: s.verdict } });
+  record("viva", {
+    course: course.name,
+    lesson: lesson.id,
+    meta: { verdict: s.verdict, ...(s.timeRatio ? { timeRatio: s.timeRatio } : {}), ...((s.resolved || []).length ? { resolved: s.resolved!.map((b) => b.lesson) } : {}) },
+  });
   if (!passed) return;
   updateLessonField(lesson, "completed", true);
   const fresh = getCourse(course.slug)!;

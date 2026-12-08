@@ -1,5 +1,6 @@
-import { ymd } from "../dates";
-import { buildPlan, PlanTask, Session } from "../schedule";
+import { addDays, ymd } from "../dates";
+import { restDays } from "../recovery";
+import { buildPlan, PlanTask, Rest, Session } from "../schedule";
 import { allEvents, GameEvent } from "./events";
 import { getSettings } from "./settings";
 import { Course, courseProgress, Lesson, listCourses } from "./vault";
@@ -31,15 +32,26 @@ export function courseQueue(c: Course, events: GameEvent[]): PlanTask[] {
   const q: PlanTask[] = [];
   const base = { course: c.name, courseSlug: c.slug, color: c.color };
   let lastWithLessons = 0;
+  let prev: Lesson | null = null;
   for (const m of c.modules) {
     if (m.lessons.length) lastWithLessons = m.number;
     for (const l of m.lessons) {
+      const before = prev;
+      prev = l;
       const st = lessonStage(l, events);
       if (st === "done") continue;
       const studyHours = Math.max(0.5, l.hours - 0.5);
       if (st === "read" || st === "exercise")
-        q.push({ ...base, kind: "study", lessonId: l.id, module: m.number, title: l.title, hours: st === "read" ? studyHours : Math.max(0.5, +(studyHours * 0.6).toFixed(2)) });
-      q.push({ ...base, kind: "viva", lessonId: l.id, module: m.number, title: l.title, hours: 0.5 });
+        q.push({
+          ...base, kind: "study", lessonId: l.id, module: m.number, title: l.title,
+          hours: st === "read" ? studyHours : Math.max(0.5, +(studyHours * 0.6).toFixed(2)),
+          restDays: restDays(l.recoveryHours),
+          // not begun yet: wait out the Recovery Period of the lesson before it
+          ...(st === "read" && before ? notBefore(before, events) : {}),
+        });
+      // the exercise is already done: the Viva still waits for the night after it
+      const worked = st === "viva" ? [...events].reverse().find((e) => e.lesson === l.id && e.type === "exercise") : null;
+      q.push({ ...base, kind: "viva", lessonId: l.id, module: m.number, title: l.title, hours: 0.5, ...(worked ? { notBefore: addDays(worked.ts.slice(0, 10), 1) } : {}) });
     }
   }
   const next = c.modules.find((m) => m.number > lastWithLessons && m.lessons.length === 0);
@@ -47,7 +59,25 @@ export function courseQueue(c: Course, events: GameEvent[]): PlanTask[] {
   return q;
 }
 
-export function currentPlan(today = ymd(new Date())): { sessions: Session[]; finish: Record<string, string>; courses: Course[] } {
+/** If the lesson before was worked recently, its Recovery Period may still be running. */
+function notBefore(before: Lesson, events: GameEvent[]): { notBefore?: string; restAfter?: { title: string; from: string } } {
+  const days = restDays(before.recoveryHours);
+  if (!days) return {};
+  const worked = [...events].reverse().find((e) => e.lesson === before.id && e.type === "exercise");
+  const day = worked?.ts.slice(0, 10);
+  return day ? { notBefore: addDays(day, days), restAfter: { title: before.title, from: addDays(day, 1) } } : {};
+}
+
+/** Is a lesson still inside the Recovery Period of the one before it? Advice for the reader, never a lock. */
+export function restingUntil(c: Course, lessonId: string, events: GameEvent[], today = ymd(new Date())): { until: string; text: string | null; after: string } | null {
+  const all = c.modules.flatMap((m) => m.lessons);
+  const i = all.findIndex((l) => l.id === lessonId);
+  if (i <= 0) return null;
+  const nb = notBefore(all[i - 1], events).notBefore;
+  return nb && nb > today ? { until: nb, text: all[i - 1].recoveryText, after: all[i - 1].title } : null;
+}
+
+export function currentPlan(today = ymd(new Date())): { sessions: Session[]; finish: Record<string, string>; rests: Rest[]; courses: Course[] } {
   const s = getSettings();
   const courses = listCourses();
   const events = allEvents();

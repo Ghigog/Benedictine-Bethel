@@ -152,9 +152,9 @@ export function NameField({ value }: { value: string }) {
   );
 }
 
-export type ImportResult = { books: number; titles: string[] };
+export type ImportResult = { kind?: "books" | "vault"; books: number; titles: string[]; courses?: string[]; skipped?: string[]; lessons?: number; credited?: number };
 
-export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultRepo?: string; onDone?: (r: ImportResult) => void; showNext?: boolean }) {
+export function ImportPanel({ defaultRepo, onDone, showNext = true, kind = "books" }: { defaultRepo?: string; onDone?: (r: ImportResult) => void; showNext?: boolean; kind?: "books" | "vault" }) {
   const router = useRouter();
   const [repo, setRepo] = useState(defaultRepo || "");
   const [branch, setBranch] = useState("");
@@ -184,12 +184,12 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
       <div className="field">
         <span className="lbl">From GitHub (owner/repository)</span>
         <input className="input" name="github-repo" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
-        <span className="lbl">A repo with your books. I bring in every PDF and EPUB and leave everything else.</span>
+        <span className="lbl">{kind === "vault" ? "Your Obsidian study vault. I bring in every course in 03_Courses with its lessons, exercises, Viva Voce notes and progress, plus the pictures in 05_Assets." : "A repo with your books. I bring in every PDF and EPUB and leave everything else."}</span>
         <div className="row2">
           <input className="input" name="github-branch" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch (default)" aria-label="Branch, leave empty for the default branch" />
           <input className="input secret" type="text" name="github-token" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token, if private" aria-label="GitHub token (only for private repositories)" />
         </div>
-        <button className="btn" disabled={busy || !repo.trim()} onClick={() => run({ repo, branch, token: token || undefined })}>{busy ? "Importing…" : "Import from GitHub"}</button>
+        <button className="btn" disabled={busy || !repo.trim()} onClick={() => run({ repo, branch, token: token || undefined, kind })}>{busy ? "Importing…" : "Import from GitHub"}</button>
       </div>
       <label className="drop" style={{ cursor: "pointer" }}>
         <input
@@ -201,14 +201,15 @@ export function ImportPanel({ defaultRepo, onDone, showNext = true }: { defaultR
             if (!f) return;
             const d = new FormData();
             d.set("zip", f);
+            d.set("kind", kind);
             run(d);
           }}
         />
-        Or upload a .zip of your books
+        {kind === "vault" ? "Or upload a .zip of your vault" : "Or upload a .zip of your books"}
       </label>
       {res && <ImportNote r={res} showNext={showNext} />}
       {err && <div className="note err">{err}</div>}
-      <p className="lbl" style={{ margin: 0 }}>Importing again updates files with the same name.</p>
+      <p className="lbl" style={{ margin: 0 }}>{kind === "vault" ? "Courses already in the app are left untouched." : "Importing again updates files with the same name."}</p>
     </div>
   );
 }
@@ -228,6 +229,23 @@ export function SignOut() {
 }
 
 function ImportNote({ r, showNext }: { r: ImportResult; showNext: boolean }) {
+  if (r.kind === "vault") {
+    const got = r.courses || [];
+    return (
+      <div className="note warm stack" style={{ gap: 8 }}>
+        {got.length ? (
+          <span>
+            <b>Welcome home: {got.join(", ")}.</b> {r.lessons} lesson{r.lessons === 1 ? "" : "s"} on the shelf
+            {r.credited ? `, and ${r.credited} you'd already finished are credited to your record` : ""}.
+          </span>
+        ) : (
+          <span>Nothing new to bring in.</span>
+        )}
+        {r.skipped?.length ? <span className="lbl">Already here, left as they are: {r.skipped.join(", ")}.</span> : null}
+        {got.length > 0 && <a className="btn small" href="/library" style={{ alignSelf: "flex-start" }}>Open the Library</a>}
+      </div>
+    );
+  }
   if (!r.books) return <div className="note">No books there: I look for PDF and EPUB files.</div>;
   const shown = r.titles.slice(0, 3).join(", ");
   return (

@@ -5,6 +5,10 @@ import { SOURCES, vaultDir } from "./paths";
 import { UNSORTED } from "./sources";
 import { BOOK, readBookMeta } from "./books";
 import { invalidateAssets } from "./assets";
+import { allEvents, record } from "./events";
+import { XP } from "../game";
+import { listCourses } from "./vault";
+import { COURSES, ASSETS } from "./paths";
 
 const SKIP = /^(\.obsidian|\.git|\.trash|\.github|node_modules)(\/|$)/;
 
@@ -23,7 +27,17 @@ function writeRel(rel: string, data: Buffer) {
   fs.writeFileSync(full, data);
 }
 
-export type ImportResult = { books: number; titles: string[] };
+export type ImportKind = "books" | "vault";
+export type ImportResult = {
+  kind: ImportKind;
+  books: number;
+  titles: string[];
+  // vault imports
+  courses?: string[];
+  skipped?: string[];
+  lessons?: number;
+  credited?: number;
+};
 
 type Entry = { rel: string; read: () => Promise<Buffer> | Buffer };
 
@@ -50,21 +64,71 @@ async function ingest(entries: Entry[]): Promise<ImportResult> {
     books.push(await readBookMeta(rel, path.join(vaultDir(), rel)));
   }
   invalidateAssets();
-  return { books: books.length, titles: books.map((b) => b.title).slice(0, 50) };
+  return { kind: "books", books: books.length, titles: books.map((b) => b.title).slice(0, 50) };
 }
 
+/**
+ * Vault imports bring in an Obsidian study vault's courses: everything under 03_Courses (syllabi, module
+ * folders, lessons with their exercises, Viva Voce notes, canvases) and the images in 05_Assets. A course
+ * the app already has is left alone. Lessons marked completed are credited once, dated by their deadline.
+ * Prompts, templates and docs stay behind: the app ships its own copies.
+ */
+async function ingestVault(entries: Entry[]): Promise<ImportResult> {
+  const existing = new Set(listCourses().map((c) => c.name.toLowerCase()));
+  const brought = new Set<string>();
+  const skipped = new Set<string>();
+  for (const e of entries) {
+    if (!keep(e.rel)) continue;
+    const parts = e.rel.split("/");
+    if (parts[0] === COURSES && parts.length >= 3) {
+      const course = parts[1];
+      if (existing.has(course.toLowerCase())) {
+        skipped.add(course);
+        continue;
+      }
+      brought.add(course);
+      writeRel(e.rel, await e.read());
+    } else if (parts[0] === ASSETS && parts.length >= 2) {
+      writeRel(e.rel, await e.read());
+    }
+  }
+  if (!brought.size && !skipped.size) throw new Error(`No courses there. I look for course folders inside ${COURSES}, like an Obsidian study vault has.`);
+  invalidateAssets();
+
+  // credit work already done in Obsidian, once
+  const seen = new Set(allEvents().filter((e) => e.lesson).map((e) => e.lesson));
+  let lessons = 0;
+  let credited = 0;
+  for (const c of listCourses().filter((c) => brought.has(c.name)))
+    for (const m of c.modules)
+      for (const l of m.lessons) {
+        lessons++;
+        if (!l.completed || seen.has(l.id)) continue;
+        const ts = `${l.deadline || new Date().toISOString().slice(0, 10)}T20:00:00`;
+        const verdict = l.verdict || "Pass";
+        const meta = { imported: true };
+        record("read", { course: c.name, lesson: l.id, xp: XP.read, ts, meta });
+        record("exercise", { course: c.name, lesson: l.id, xp: XP.exercise, ts, meta });
+        record("viva", { course: c.name, lesson: l.id, xp: verdict === "Pass with Distinction" ? XP.distinction : XP.pass, ts, meta: { ...meta, verdict } });
+        credited++;
+      }
+  return { kind: "vault", books: 0, titles: [], courses: [...brought].sort(), skipped: [...skipped].sort(), lessons, credited };
+}
+
+const run = (kind: ImportKind, entries: Entry[]) => (kind === "vault" ? ingestVault(entries) : ingest(entries));
+
 /** Import from a .zip (a GitHub archive or a zipped folder of books). */
-export async function importZip(buf: Buffer): Promise<ImportResult> {
+export async function importZip(buf: Buffer, kind: ImportKind = "books"): Promise<ImportResult> {
   const zip = await JSZip.loadAsync(buf);
   const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
   // GitHub archives and zipped folders wrap everything in one top folder: strip it
   const tops = new Set(names.map((n) => n.split("/")[0]));
   const strip = tops.size === 1 && names.every((n) => n.includes("/")) ? [...tops][0] + "/" : "";
-  return ingest(names.map((n) => ({ rel: strip && n.startsWith(strip) ? n.slice(strip.length) : n, read: () => zip.files[n].async("nodebuffer") })));
+  return run(kind, names.map((n) => ({ rel: strip && n.startsWith(strip) ? n.slice(strip.length) : n, read: () => zip.files[n].async("nodebuffer") })));
 }
 
 /** Import from a folder on the server (development, or books checked out on the instance). */
-export async function importFolder(dir: string): Promise<ImportResult> {
+export async function importFolder(dir: string, kind: ImportKind = "books"): Promise<ImportResult> {
   const root = path.resolve(dir);
   const entries: Entry[] = [];
   const walk = (d: string) => {
@@ -77,10 +141,10 @@ export async function importFolder(dir: string): Promise<ImportResult> {
     }
   };
   walk(root);
-  return ingest(entries);
+  return run(kind, entries);
 }
 
-export async function importGithub(repo: string, branch = "", token?: string): Promise<ImportResult> {
+export async function importGithub(repo: string, branch = "", token?: string, kind: ImportKind = "books"): Promise<ImportResult> {
   const clean = repo.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
   if (!/^[\w.-]+\/[\w.-]+$/.test(clean)) throw new Error("Use the form owner/repository.");
   const tok = token?.trim();
@@ -113,5 +177,5 @@ export async function importGithub(repo: string, branch = "", token?: string): P
   if (res.status === 404 || res.status === 403)
     throw new Error(`The token can see ${clean} but can't download its files. Give it Repository permissions > Contents: Read-only.`);
   if (!res.ok) throw new Error(`GitHub answered ${res.status} when downloading ${clean}. Try again in a minute.`);
-  return importZip(Buffer.from(await res.arrayBuffer()));
+  return importZip(Buffer.from(await res.arrayBuffer()), kind);
 }

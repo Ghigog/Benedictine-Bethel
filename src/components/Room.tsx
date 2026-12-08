@@ -50,6 +50,7 @@ export function Room({
   children,
   blueprint = false,
   wide = true,
+  roomy = false,
 }: {
   name: string;
   doodles?: string;
@@ -57,6 +58,8 @@ export function Room({
   children: React.ReactNode;
   blueprint?: boolean;
   wide?: boolean;
+  /** a wider column, for rooms where the student writes at length */
+  roomy?: boolean;
 }) {
   return (
     <section className="room" aria-label={name}>
@@ -66,7 +69,7 @@ export function Room({
         {top}
       </div>
       <div className="hinge" aria-hidden="true" />
-      <div className="bot">{wide ? <div className="wide-col">{children}</div> : children}</div>
+      <div className="bot">{wide ? <div className={`wide-col ${roomy ? "roomy" : ""}`}>{children}</div> : children}</div>
     </section>
   );
 }

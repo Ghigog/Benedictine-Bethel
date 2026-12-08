@@ -15,6 +15,7 @@ import { CLOSING_QUESTION, lessonReflections } from "./reflections";
 import { readingBlock } from "./reading";
 import { exampleLesson } from "./generate";
 import { systemPrompt } from "./prompts";
+import { nestHeadings } from "../compose";
 
 /* The Examination Hall. A Viva Voce is a typed conversation:
    critique and questions first, then one answer at a time with inline feedback
@@ -340,11 +341,11 @@ export function vivaMarkdown(s: VivaState): string {
       const lines = [`${i + 1}. **${q.title}:** ${indent(q.text, 1)}`];
       q.turns.forEach((t, k) => {
         if (k === 0) {
-          lines.push(`\t1. ${indent(t.answer, 2)}`);
+          lines.push(`\t1. ${indent(nestHeadings(t.answer), 2)}`);
           lines.push(`\t\t- ==**Examiner:** ${t.feedback.replace(/\s*\n\s*/g, " ")}==`);
         } else {
           lines.push(`\t2. **Follow-up:** ${indent(t.ask, 2)}`);
-          lines.push(`\t\t1. ${indent(t.answer, 3)}`);
+          lines.push(`\t\t1. ${indent(nestHeadings(t.answer), 3)}`);
           lines.push(`\t\t\t- ==**Examiner:** ${t.feedback.replace(/\s*\n\s*/g, " ")}==`);
         }
       });
@@ -394,7 +395,7 @@ ${s.blindSpot.body.trim()}
 > [!question] For Your Records
 > ${s.timing.ask}
 
-${(s.timing.answer || "").trim()}
+${nestHeadings((s.timing.answer || "").trim())}
 
 ==**Examiner's Note:** ${(s.timing.note || "").replace(/\s*\n\s*/g, " ")}==
 ${(s.resolved || []).length ? `\n---\n\n# Earlier Blind Spots\n\n> [!success] Resolved in this examination\n${s.resolved!.map((b) => `> - **${b.title}** (${b.from})`).join("\n")}\n` : ""}

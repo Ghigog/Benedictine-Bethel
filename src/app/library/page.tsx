@@ -51,11 +51,8 @@ export default function Library() {
       {courses.length === 0 && (
         <div className="panel pad enter">
           <div className="title-l">The shelves are empty.</div>
-          <p className="lbl">Bring in your sources from Settings, then found your first course at the Drafting Table.</p>
-          <div className="row2" style={{ marginTop: 10 }}>
-            <Link className="btn" href="/new">Draft a course</Link>
-            <Link className="btn alt" href="/settings#import">Bring in sources</Link>
-          </div>
+          <p className="lbl">Name a subject at the Drafting Table and Compass draws up your first course.</p>
+          <Link className="btn" href="/new" style={{ marginTop: 10 }}>Draft a course</Link>
         </div>
       )}
       <div className="stack">

@@ -47,6 +47,9 @@ export type Course = {
   totalHours: number | null;
   modules: Module[];
   capstone: string | null;
+  capstoneTitle: string | null;
+  capstoneVivaPath: string | null;
+  capstoneVerdict: Verdict | null;
   color: string;
   icon: CourseIcon;
 };
@@ -179,6 +182,17 @@ function readLesson(course: string, courseSlug: string, moduleNum: number, modul
   };
 }
 
+export const CAPSTONE_NOTE = "Capstone - Viva Voce.md";
+
+/** The Capstone's name: its first heading, or the first line of a LaTeX title block as the template writes it. */
+export function capstoneTitle(text: string): string {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const h = lines.find((l) => /^#{1,4}\s+\S/.test(l) && !/^#{1,4}\s*\$\$/.test(l));
+  let t = h ? h.replace(/^#+\s+/, "") : lines.find((l) => !/^[#$]+$/.test(l) && !/^#+\s*\$\$/.test(l)) || "The Final Capstone";
+  t = t.replace(/\\\s?/g, " ").replace(/[$*_`]/g, "").replace(/\s+/g, " ").trim();
+  return t.slice(0, 90) || "The Final Capstone";
+}
+
 export function parseVerdict(text: string): Verdict | null {
   const m = text.match(/\[!quote\][-+]?\s*(Pass with Distinction|Pass|Re-?examine)/i);
   if (!m) return null;
@@ -207,6 +221,7 @@ function loadCourse(name: string, dirRel: string): Course {
   const sylText = syl ? read(`${dirRel}/${syl}`) : "";
   const parsed = parseSyllabus(sylText);
   const slug = slugify(name);
+  const capNote = files.find((f) => f === CAPSTONE_NOTE) || null;
   const moduleDirs = files.filter((f) => /^Module\s+([IVXLC]+|\d+)$/i.test(f) && fs.statSync(safeVaultPath(`${dirRel}/${f}`)).isDirectory());
   const byNum = new Map<number, string>();
   for (const d of moduleDirs) {
@@ -236,6 +251,9 @@ function loadCourse(name: string, dirRel: string): Course {
     totalHours: parsed.totalHours,
     modules,
     capstone: parsed.capstone,
+    capstoneTitle: parsed.capstone ? capstoneTitle(parsed.capstone) : null,
+    capstoneVivaPath: capNote ? `${dirRel}/${capNote}` : null,
+    capstoneVerdict: capNote ? parseVerdict(read(`${dirRel}/${capNote}`)) : null,
     color: courseColor(name),
     icon: courseIcon(name, sylText),
   };

@@ -1,0 +1,48 @@
+import { claudeReady } from "@/lib/server/claude";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { VivaHall } from "@/components/VivaHall";
+import { Room } from "@/components/Room";
+import { getCourse, readFile } from "@/lib/server/vault";
+import { openVivaFor, publicState } from "@/lib/server/viva";
+import { parseDoc } from "@/lib/server/frontmatter";
+import { renderMarkdown } from "@/lib/markdown";
+import { assetUrlFor } from "@/lib/server/assets";
+import { capstoneHours, capstoneId, capstoneState } from "@/lib/server/plan";
+import { allEvents } from "@/lib/server/events";
+
+export const dynamic = "force-dynamic";
+
+type VivaView = import("@/components/VivaHall").VivaView;
+
+/* The Capstone Defence: the last examination of a course, held in the same hall as every Viva Voce. */
+export default async function CapstonePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const course = getCourse(slug);
+  if (!course || !course.capstone) notFound();
+  const state = capstoneState(course, allEvents());
+  const id = capstoneId(course.slug);
+  const open = openVivaFor(id);
+  const brief = renderMarkdown(course.capstone, { assetUrl: assetUrlFor });
+
+  if (state.state === "locked" && !open)
+    return (
+      <Room name="The Examination Hall" doodles="viva" top={<><div className="kicker">{course.name} · Capstone</div><div className="title-l" style={{ fontSize: 20 }}>{course.capstoneTitle}</div></>}>
+        <div className="note">The Capstone Defence opens when every module is finished. The course is complete only once the Capstone is defended.</div>
+        <article className="prose" dangerouslySetInnerHTML={{ __html: brief }} />
+        <Link className="btn alt" href={`/library/${course.slug}`}>Back to the course</Link>
+      </Room>
+    );
+
+  const past = course.capstoneVivaPath ? renderMarkdown(parseDoc(readFile(course.capstoneVivaPath)).body, { assetUrl: assetUrlFor }) : null;
+  return (
+    <VivaHall
+      lesson={{ id, title: course.capstoneTitle || "The Final Capstone", number: 0, numeral: "", course: course.name, hours: capstoneHours(course), verdict: course.capstoneVerdict }}
+      stage="viva"
+      open={open ? (publicState(open) as unknown as VivaView) : null}
+      past={past}
+      hasKey={claudeReady()}
+      capstone={{ brief, back: `/library/${course.slug}` }}
+    />
+  );
+}

@@ -35,7 +35,7 @@ export function pace(events: GameEvent[], course: string): number | null {
   return +(r.length % 2 ? r[mid] : (r[mid - 1] + r[mid]) / 2).toFixed(2);
 }
 
-export function examinerRecord(course: Course, events: GameEvent[]): ExaminerRecord {
+export function examinerRecord(course: Course, events: GameEvent[], maxOpen = MAX_OPEN): ExaminerRecord {
   const resolved = resolvedLessons(events);
   const open: BlindSpot[] = [];
   const timing: TimingAudit[] = [];
@@ -53,7 +53,7 @@ export function examinerRecord(course: Course, events: GameEvent[]): ExaminerRec
       if (note.timingNote) timing.push({ lesson: l.id, from, hours: l.hours, note: note.timingNote });
     }
   }
-  return { open: open.slice(-MAX_OPEN), timing: timing.slice(-MAX_TIMING), pace: pace(events, course.name) };
+  return { open: open.slice(-maxOpen), timing: timing.slice(-MAX_TIMING), pace: pace(events, course.name) };
 }
 
 export function recordIsEmpty(r: ExaminerRecord): boolean {

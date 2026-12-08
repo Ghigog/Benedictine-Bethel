@@ -3,7 +3,8 @@ import { addDays, weekday } from "./dates";
 /* HORARIUM, done by the app itself: deterministic, always drawn from today,
    so nothing is ever "behind". Pure function: easy to test. */
 
-export type TaskKind = "study" | "viva" | "unlock";
+/* "capstone" is the work on the Final Capstone, "defence" its examination. */
+export type TaskKind = "study" | "viva" | "unlock" | "capstone" | "defence";
 
 export type PlanTask = {
   course: string;
@@ -64,7 +65,7 @@ export function buildPlan(input: PlanInput): { sessions: Session[]; finish: Reco
       const q = queues[qi];
       while (q.length && cap >= MIN_SLOT) {
         const t = q[0];
-        if (t.kind === "viva" && t.lessonId && studyDone[t.lessonId] === date) break;
+        if ((t.kind === "viva" || t.kind === "defence") && t.lessonId && studyDone[t.lessonId] === date) break;
         // a new lesson waits out the Recovery Period of the one before it; the hours go to another course
         if (t.part === 0 && t.notBefore && date < t.notBefore) break;
         if (t.kind === "study" && t.part === 0 && readyFrom[qi] && date < readyFrom[qi]!) break;
@@ -81,6 +82,7 @@ export function buildPlan(input: PlanInput): { sessions: Session[]; finish: Reco
           q.shift();
           finish[`course:${t.courseSlug}`] = date;
           if (t.lessonId) {
+            if (t.kind === "capstone") studyDone[t.lessonId] = date;
             if (t.kind === "study") {
               studyDone[t.lessonId] = date;
               if (t.restDays && t.restDays > 0) {

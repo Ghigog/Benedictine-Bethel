@@ -9,7 +9,8 @@ import { examinerRecord, recordBlock } from "./memory";
 import { parseDoc } from "./frontmatter";
 import { safeVaultPath } from "./paths";
 import { safeName } from "./sources";
-import { getCourse, getLesson, readFile, updateLessonField, Verdict, writeFile } from "./vault";
+import { CAPSTONE_NOTE, Course, getCourse, getLesson, Lesson, Module, readFile, updateLessonField, Verdict, writeFile } from "./vault";
+import { capstoneHours, capstoneId, modulesComplete } from "./plan";
 import { exampleLesson } from "./generate";
 import { systemPrompt } from "./prompts";
 
@@ -29,7 +30,8 @@ export type VivaQuestion = {
 };
 
 export type VivaState = {
-  lessonId: string;
+  lessonId: string; // a lesson id, or "<course>/capstone" for a Capstone Defence
+  kind?: "lesson" | "capstone";
   evidence: string;
   attachments: { name: string; rel: string; type: string }[];
   opening: string;
@@ -102,6 +104,19 @@ const CLOSE_SCHEMA = {
   },
 };
 
+/** What is being examined: a lesson, or a course's Final Capstone. */
+export type Subject = { kind: "lesson"; course: Course; module: Module; lesson: Lesson } | { kind: "capstone"; course: Course };
+
+export function vivaSubject(id: string): Subject | null {
+  const m = id.match(/^(.+)\/capstone$/);
+  if (m) {
+    const course = getCourse(m[1]);
+    return course && course.capstone ? { kind: "capstone", course } : null;
+  }
+  const found = getLesson(id);
+  return found ? { kind: "lesson", ...found } : null;
+}
+
 function system() {
   return systemPrompt("viva");
 }
@@ -160,25 +175,48 @@ export function saveEvidence(course: string, files: { name: string; type: string
 }
 
 export async function startViva(lessonId: string, evidence: string, attachments: VivaState["attachments"]): Promise<VivaRow> {
-  const found = getLesson(lessonId);
-  if (!found) throw new Error("Lesson not found.");
-  const { lesson, course } = found;
-  const lessonText = parseDoc(readFile(lesson.path)).body;
+  const sub = vivaSubject(lessonId);
+  if (!sub) throw new Error("Lesson not found.");
+  const { course } = sub;
+  const cap = sub.kind === "capstone";
+  if (cap && !modulesComplete(course)) throw new Error("The Capstone opens when every module is finished.");
   const ex = exampleLesson();
-  const memory = examinerRecord(course, allEvents());
+  // a Capstone Defence looks back over the whole course, so it is shown every open blind spot
+  const memory = examinerRecord(course, allEvents(), cap ? 12 : undefined);
+  let subject: string;
+  let begin: string;
+  let hours: number;
+  if (cap) {
+    hours = capstoneHours(course);
+    const challenges = course.modules.map((m) => `<grand_challenge module="${m.numeral}" title="${m.title}">\n${m.challenge || "(none written)"}\n</grand_challenge>`).join("\n");
+    subject = `<final_capstone course="${course.name}">\n${course.capstone}\n</final_capstone>\n${challenges}`;
+    begin =
+      "Begin the Viva Voce. This is the Capstone Defence, the final examination of the whole course: the student has finished every module and now defends the Final Capstone. " +
+      "Judge the work against the Capstone as the syllabus defines it. Each stress-test question should make the student bring at least two modules together, and the Socratic probe should reach for the idea that runs through the course. " +
+      "Write the critique, the three stress-test questions, the Socratic probe and the blind spot.";
+  } else {
+    const { lesson, module } = sub;
+    hours = lesson.hours;
+    const last = module.lessons[module.lessons.length - 1]?.id === lesson.id;
+    subject =
+      `<lesson course="${course.name}" module="${lesson.numeral}" number="${lesson.number}" estimate_hours="${lesson.hours}">\n${parseDoc(readFile(lesson.path)).body}\n</lesson>` +
+      (last && module.challenge ? `\n<grand_challenge module="${module.numeral}" title="${module.title}">\n${module.challenge}\n</grand_challenge>` : "");
+    begin =
+      "Begin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot." +
+      (last && module.challenge
+        ? " This is the last lesson of the module, where its Grand Challenge is met. Judge the evidence against the grand_challenge from the syllabus as well as the lesson's own protocol: a pass here says the Challenge has been solved."
+        : "");
+  }
+  if (memory.open.length)
+    begin += cap
+      ? " Your examiner_record lists the blind spots you named during the course that are still open. Use your questions to find out which of them the Capstone work has put right."
+      : " Your examiner_record lists blind spots you named earlier that are still open. Where this lesson's work touches one, use one of your questions to test whether the student has dealt with it. Do not re-examine earlier lessons otherwise.";
   const first: Anthropic.Beta.Messages.BetaContentBlockParam[] = [
     ...(ex?.viva ? [{ type: "text" as const, text: `<example_viva note="a finished Viva Voce from another lesson; match its rigour, not its content">\n${ex.viva}\n</example_viva>` }] : []),
-    { type: "text", text: `<lesson course="${course.name}" module="${lesson.numeral}" number="${lesson.number}" estimate_hours="${lesson.hours}">\n${lessonText}\n</lesson>` },
+    { type: "text", text: subject },
     ...(memory.open.length || memory.timing.length ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     ...attachmentBlocks(attachments),
-    {
-      type: "text",
-      text:
-        `<evidence_of_work>\n${evidence || "(The student attached files instead of writing a summary.)"}\n</evidence_of_work>\n\nBegin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot.` +
-        (memory.open.length
-          ? " Your examiner_record lists blind spots you named earlier that are still open. Where this lesson's work touches one, use one of your questions to test whether the student has dealt with it. Do not re-examine earlier lessons otherwise."
-          : ""),
-    },
+    { type: "text", text: `<evidence_of_work>\n${evidence || "(The student attached files instead of writing a summary.)"}\n</evidence_of_work>\n\n${begin}` },
   ];
   const r = await generateJSON<{ opening: string; precision: string; deviation: string; questions: { title: string; text: string }[]; probe: string; blindSpotTitle: string; blindSpot: string }>({
     system: system(),
@@ -193,6 +231,7 @@ export async function startViva(lessonId: string, evidence: string, attachments:
   ];
   const state: VivaState = {
     lessonId,
+    kind: sub.kind,
     evidence,
     attachments,
     opening: r.opening,
@@ -202,7 +241,7 @@ export async function startViva(lessonId: string, evidence: string, attachments:
     questions,
     current: 0,
     timing: {
-      ask: `How did your actual time compare to the ${lesson.hours}-hour estimate? If it took much longer, was the friction the apparatus (tools) or the conceptual load (theory)?`,
+      ask: `How did your actual time compare to the ${hours}-hour estimate? If it took much longer, was the friction the apparatus (tools) or the conceptual load (theory)?`,
       answer: null,
       note: null,
     },
@@ -354,39 +393,44 @@ ${quote(s.evidence || "(attached files)")}${s.attachments.length ? `\n>\n${s.att
 `;
 }
 
-/** Write the note and check the lesson off on a pass. Rank and seals follow from the recorded verdict. */
-function finishViva(s: VivaState) {
-  const found = getLesson(s.lessonId);
-  if (!found) return;
-  const { lesson, course, module } = found;
-  const dir = path.posix.dirname(lesson.path);
-  const rel = `${dir}/Lesson ${lesson.number} - Viva Voce.md`;
-  // keep earlier attempts instead of overwriting them
+/** Write a note, keeping any earlier attempt beside it instead of overwriting it. */
+function writeNote(dir: string, base: string, md: string) {
+  const rel = `${dir}/${base}.md`;
   try {
     const prev = readFile(rel);
     let n = 1;
-    while (fs.existsSync(safeVaultPath(`${dir}/Lesson ${lesson.number} - Viva Voce (attempt ${n}).md`))) n++;
-    writeFile(`${dir}/Lesson ${lesson.number} - Viva Voce (attempt ${n}).md`, prev);
+    while (fs.existsSync(safeVaultPath(`${dir}/${base} (attempt ${n}).md`))) n++;
+    writeFile(`${dir}/${base} (attempt ${n}).md`, prev);
   } catch {
     /* first attempt */
   }
-  writeFile(rel, vivaMarkdown(s));
+  writeFile(rel, md);
+}
 
-  const passed = s.verdict !== "Re-examine";
-  record("viva", {
-    course: course.name,
-    lesson: lesson.id,
-    meta: { verdict: s.verdict, ...(s.timeRatio ? { timeRatio: s.timeRatio } : {}), ...((s.resolved || []).length ? { resolved: s.resolved!.map((b) => b.lesson) } : {}) },
-  });
-  if (!passed) return;
+/** Write the note and check the lesson off on a pass. Rank and seals follow from the recorded verdict. */
+function finishViva(s: VivaState) {
+  const sub = vivaSubject(s.lessonId);
+  if (!sub) return;
+  const meta = { verdict: s.verdict, ...(s.timeRatio ? { timeRatio: s.timeRatio } : {}), ...((s.resolved || []).length ? { resolved: s.resolved!.map((b) => b.lesson) } : {}) };
+  if (sub.kind === "capstone") {
+    // the Capstone Defence: the course is complete only when this is passed
+    writeNote(sub.course.dir, CAPSTONE_NOTE.replace(/\.md$/, ""), vivaMarkdown(s));
+    record("capstone", { course: sub.course.name, lesson: s.lessonId, meta });
+    return;
+  }
+  const { lesson, course, module } = sub;
+  writeNote(path.posix.dirname(lesson.path), `Lesson ${lesson.number} - Viva Voce`, vivaMarkdown(s));
+  record("viva", { course: course.name, lesson: lesson.id, meta });
+  if (s.verdict === "Re-examine") return;
   updateLessonField(lesson, "completed", true);
   const fresh = getCourse(course.slug)!;
   const mod = fresh.modules.find((m) => m.number === module.number)!;
   if (mod.lessons.length && mod.lessons.every((l) => l.completed)) {
     record("module", { course: course.name, meta: { module: mod.number } });
-    const known = fresh.modules.filter((m) => m.lessons.length);
-    if (known.length === fresh.modules.length && known.every((m) => m.lessons.every((l) => l.completed))) {
+    if (modulesComplete(fresh)) {
       record("course", { course: course.name });
+      // a syllabus that defines no Capstone has nothing left to defend: the last module completes it
+      if (!fresh.capstone) record("capstone", { course: course.name, lesson: capstoneId(fresh.slug), meta: { verdict: s.verdict, noCapstone: true } });
     }
   }
 }

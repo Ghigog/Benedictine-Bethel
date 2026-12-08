@@ -1,5 +1,4 @@
-import { getLesson } from "@/lib/server/vault";
-import { publicState, saveEvidence, startViva } from "@/lib/server/viva";
+import { publicState, saveEvidence, startViva, vivaSubject } from "@/lib/server/viva";
 import { fail, ndjson } from "@/lib/server/http";
 
 const MAX_FILE = 20 * 1024 * 1024;
@@ -8,7 +7,7 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const lessonId = String(form.get("lesson") || "");
   const evidence = String(form.get("evidence") || "").slice(0, 60000);
-  const found = getLesson(lessonId);
+  const found = vivaSubject(lessonId);
   if (!found) return fail("Lesson not found.", 404);
   const files = form.getAll("files").filter((f): f is File => typeof f !== "string" && f.size > 0);
   if (!evidence.trim() && !files.length) return fail("Bring some evidence: your work, notes or a photo of the exercise.");

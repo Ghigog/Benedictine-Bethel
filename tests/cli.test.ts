@@ -30,7 +30,7 @@ beforeAll(() => {
 
 describe("Claude Code provider", () => {
   it("drops ANTHROPIC_* and nested-session vars from the child env", () => {
-    const e = childEnv({ PATH: "/bin", ANTHROPIC_BASE_URL: "http://localhost:11434", ANTHROPIC_API_KEY: "x", CLAUDECODE: "1", HOME: "/h" } as NodeJS.ProcessEnv);
+    const e = childEnv({ PATH: "/bin", ANTHROPIC_BASE_URL: "http://localhost:11434", ANTHROPIC_API_KEY: "x", CLAUDECODE: "1", HOME: "/h" } as unknown as NodeJS.ProcessEnv);
     expect(e).toEqual({ PATH: "/bin", HOME: "/h" });
   });
 

@@ -2,17 +2,14 @@ import { Room } from "@/components/Room";
 import { Crest } from "@/components/Shell";
 import { Rhythm } from "@/components/Rhythm";
 import { Appearance, ClaudeConnect, ImportPanel, ModelPick, NameField, SignOut } from "@/components/SettingsPanels";
-import { getSecret, getSettings, MODELS, provider } from "@/lib/server/settings";
-import { cliStatus } from "@/lib/server/cli";
+import { getSettings, MODELS } from "@/lib/server/settings";
+import { connectProps } from "@/lib/server/connect";
 import { authEnabled } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default function SettingsPage() {
   const s = getSettings();
-  const stored = getSecret("anthropic_api_key");
-  const fromEnv = !stored && !!(process.env.BETHEL_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY);
-  const hint = stored ? `${stored.slice(0, 10)}…${stored.slice(-4)}` : null;
   return (
     <Room
       name="Settings"
@@ -28,7 +25,7 @@ export default function SettingsPage() {
       }
     >
       <Section id="claude" title="Claude">
-        <ClaudeConnect provider={provider()} cli={cliStatus()} apiStatus={fromEnv || !!stored} hint={hint} fromEnv={fromEnv} />
+        <ClaudeConnect {...connectProps(true)} />
         <div className="dayhead">Model</div>
         <ModelPick models={MODELS} value={s.model} />
       </Section>

@@ -58,7 +58,7 @@ export function ClaudeSetup({ status, hint, fromEnv, onDone }: { status: boolean
           Open the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" style={{ color: "var(--blue)", fontWeight: 700 }}>Claude Console</a> and sign in. It's separate from your claude.ai account, and API use is billed there.
         </li>
         <li>Choose <b>Create Key</b>, name it "Benedictine Bethel", and copy it.</li>
-        <li>Paste it here. It's stored on your own server and never shown again.</li>
+        <li>Paste it here. I test it with a tiny request, then store it on your own server. It's never shown again.</li>
       </ol>
       <div className="row">
         <input className="input grow secret" type="text" name="claude-api-key" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API key" />
@@ -248,7 +248,8 @@ export function ClaudeConnect({ provider, cli, apiStatus, hint, fromEnv }: { pro
   const router = useRouter();
   const [p, setP] = useState(provider);
   const [s, setS] = useState(cli);
-  const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => setS(cli), [cli]);
 
   async function pick(next: "cli" | "api") {
     setP(next);
@@ -256,43 +257,76 @@ export function ClaudeConnect({ provider, cli, apiStatus, hint, fromEnv }: { pro
     await api("/api/settings", "POST", { provider: next });
     router.refresh();
   }
-  async function recheck() {
-    setBusy(true);
-    try {
-      const r = await api<CliState>("/api/settings/cli", "POST");
-      setS(r);
-      play(r.loggedIn ? "correct" : "notyet");
-      router.refresh();
-    } finally {
-      setBusy(false);
+
+  // Open Claude Code's sign-in in the browser, then watch for it to finish.
+  async function signIn() {
+    setWaiting(true);
+    play("tap");
+    await api("/api/settings/claude", "POST").catch(() => {});
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const r = await api<{ cli: CliState }>("/api/settings/claude", "GET").catch(() => null);
+      if (r?.cli.loggedIn) {
+        setS(r.cli);
+        play("correct");
+        router.refresh();
+        break;
+      }
     }
+    setWaiting(false);
   }
 
   return (
     <div className="stack">
       <div className="seg">
-        <button className={p === "cli" ? "on" : ""} onClick={() => pick("cli")}>Claude Code</button>
         <button className={p === "api" ? "on" : ""} onClick={() => pick("api")}>API key</button>
+        <button className={p === "cli" ? "on" : ""} onClick={() => pick("cli")}>Claude Code on this computer</button>
       </div>
       {p === "api" ? (
-        <ClaudeSetup status={apiStatus} hint={hint} fromEnv={fromEnv} />
+        <ClaudeSetup status={apiStatus} hint={hint} fromEnv={fromEnv} onDone={() => router.refresh()} />
       ) : s.loggedIn ? (
         <div className="note" style={{ borderColor: "#9ed9b5", background: "var(--green-soft)" }}>
           <b style={{ color: "var(--green)" }}>Claude Code is connected.</b> Courses, exercises and the Examiner run on your Claude plan{s.account ? ` (${s.account})` : ""}. No API key needed.
         </div>
+      ) : s.installed ? (
+        <div className="stack">
+          <button className="btn" disabled={waiting} onClick={signIn}>{waiting ? "Finish signing in in your browser…" : "Sign in to Claude Code"}</button>
+          <p className="lbl" style={{ margin: 0 }}>Opens Claude's sign-in page. Use the account you use with Claude Code, and this page picks it up by itself.</p>
+        </div>
       ) : (
         <div className="stack">
           <div className="note">
-            {s.installed ? (
-              <>Claude Code is installed but not signed in. In a terminal on this computer, run <code>claude</code> and sign in with your Claude account.</>
-            ) : (
-              <>Claude Code isn't installed on the computer running this app. Install it with <code>npm install -g @anthropic-ai/claude-code</code>, then run <code>claude</code> and sign in.</>
-            )}
+            Claude Code isn't installed on the computer running this app. In a terminal, run <code>npm install -g @anthropic-ai/claude-code</code>, then come back.
             {s.message ? <div className="lbl" style={{ marginTop: 6 }}>{s.message}</div> : null}
           </div>
-          <button className="btn small alt" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={recheck}>{busy ? "Checking…" : "Check again"}</button>
+          <button
+            className="btn small alt"
+            style={{ alignSelf: "flex-start" }}
+            onClick={async () => {
+              const r = await api<{ cli: CliState }>("/api/settings/claude", "GET");
+              setS(r.cli);
+              play(r.cli.loggedIn ? "correct" : "notyet");
+              if (r.cli.loggedIn) router.refresh();
+            }}
+          >
+            Check again
+          </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Drop-in Claude setup for any screen that needs Claude: loads its own status, and refreshes the page once ready. */
+export function ClaudeGate({ why }: { why: string }) {
+  const [props, setProps] = useState<React.ComponentProps<typeof ClaudeConnect> | null>(null);
+  useEffect(() => {
+    api<React.ComponentProps<typeof ClaudeConnect>>("/api/settings/claude", "GET").then(setProps).catch(() => {});
+  }, []);
+  return (
+    <div className="stack">
+      <p className="lbl" style={{ margin: 0 }}>{why}</p>
+      {props ? <ClaudeConnect {...props} /> : <span className="typing"><i /><i /><i /></span>}
     </div>
   );
 }

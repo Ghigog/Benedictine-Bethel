@@ -1,4 +1,5 @@
 "use client";
+import { ClaudeGate } from "./SettingsPanels";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { streamPost } from "@/lib/client/api";
@@ -35,9 +36,7 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false }: { 
 
   if (!hasKey)
     return (
-      <a className="note" href="/settings#claude" style={{ color: "inherit" }}>
-        <b style={{ color: "var(--blue)" }}>Set up Claude</b> to unlock Module {numeral}. Claude writes its lessons from the syllabus.
-      </a>
+      <ClaudeGate why={`Claude writes the lessons for Module ${numeral}. Connect it here first.`} />
     );
 
   if (done)

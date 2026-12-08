@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClaudeGate } from "@/components/SettingsPanels";
 import { redirect } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
 import { DeskHeader } from "@/components/DeskTop";
@@ -80,9 +81,7 @@ export default function Desk() {
       </div>
 
       {!d.hasKey && d.courseCount > 0 && (
-        <Link href="/settings#claude" className="note enter" style={{ "--sd": ".25s", color: "inherit" } as React.CSSProperties}>
-          <b style={{ color: "var(--blue)" }}>Set up Claude</b> to write new exercises, unlock modules and sit the Viva Voce. Reading works without it.
-        </Link>
+        <div className="enter" style={{ "--sd": ".25s" } as React.CSSProperties}><ClaudeGate why="Connect Claude to write new exercises, unlock modules and sit the Viva Voce. Reading works without it." /></div>
       )}
 
       {d.todays.length > 1 && (

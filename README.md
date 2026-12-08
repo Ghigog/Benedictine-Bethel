@@ -32,9 +32,9 @@ npm run import-books -- ../my-library     # optional: file your own PDFs and EPU
 npm run dev                      # http://localhost:3000
 ```
 
-By default the app runs every Claude call through **Claude Code** on the same computer (`claude -p`, no tools), so it uses your Claude plan and needs no API key. Install Claude Code and sign in once (`claude`); Settings and onboarding show whether it's ready. On a server (Lightsail), install and sign in to Claude Code there too, or set `CLAUDE_BIN` to its path. The child process never sees your shell's `ANTHROPIC_*` variables, so an `ANTHROPIC_BASE_URL` pointing at Ollama doesn't get in the way.
+The app talks to Claude with an **API key** (from console.anthropic.com; API billing is separate from a Claude.ai plan). Paste it in Settings or onboarding, which tests it with a one-token request, or set `BETHEL_ANTHROPIC_API_KEY` on the server. API mode always talks to api.anthropic.com, whatever `ANTHROPIC_BASE_URL` your shell has for other tools.
 
-Prefer an API key? Switch to **API key** in Settings and paste one, or set `BETHEL_ANTHROPIC_API_KEY`. API mode always talks to api.anthropic.com. Without Claude you can still read everything and track progress.
+When the app runs on your own computer you can switch to **Claude Code on this computer** instead: every call goes through the signed-in `claude` CLI (`claude -p`, no tools), using your Claude plan. The child process never sees your shell's `ANTHROPIC_*` variables. Set `CLAUDE_BIN` if `claude` isn't on the PATH. Without Claude you can still read everything and track progress.
 
 ## Data
 

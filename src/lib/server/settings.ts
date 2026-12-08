@@ -21,7 +21,7 @@ const DEFAULTS: Settings = {
   studyDays: [1, 3, 6],
   weeklyHours: 4,
   model: "",
-  provider: "cli",
+  provider: "api",
   activeCourses: [],
   name: "Dylan",
   onboarded: false,
@@ -69,7 +69,7 @@ export function apiKey(): string | null {
   return getSecret("anthropic_api_key") || process.env.BETHEL_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || null;
 }
 
-/** Where Claude calls go: the signed-in Claude Code CLI (default) or an API key. */
+/** Where Claude calls go: an API key (default, works hosted) or the Claude Code CLI on this computer. */
 export function provider(): "cli" | "api" {
-  return getSettings().provider === "api" ? "api" : "cli";
+  return getSettings().provider === "cli" ? "cli" : "api";
 }

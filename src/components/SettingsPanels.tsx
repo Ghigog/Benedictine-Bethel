@@ -58,7 +58,7 @@ export function ClaudeSetup({ status, hint, fromEnv, onDone }: { status: boolean
           Open the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" style={{ color: "var(--blue)", fontWeight: 700 }}>Claude Console</a> and sign in. It's separate from your claude.ai account, and API use is billed there.
         </li>
         <li>Choose <b>Create Key</b>, name it "Benedictine Bethel", and copy it.</li>
-        <li>Paste it here. It's stored on your own server and never shown again.</li>
+        <li>Paste it here. I test it with a tiny request, then store it on your own server. It's never shown again.</li>
       </ol>
       <div className="row">
         <input className="input grow secret" type="text" name="claude-api-key" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API key" />
@@ -279,8 +279,8 @@ export function ClaudeConnect({ provider, cli, apiStatus, hint, fromEnv }: { pro
   return (
     <div className="stack">
       <div className="seg">
-        <button className={p === "cli" ? "on" : ""} onClick={() => pick("cli")}>Claude Code</button>
         <button className={p === "api" ? "on" : ""} onClick={() => pick("api")}>API key</button>
+        <button className={p === "cli" ? "on" : ""} onClick={() => pick("cli")}>Claude Code on this computer</button>
       </div>
       {p === "api" ? (
         <ClaudeSetup status={apiStatus} hint={hint} fromEnv={fromEnv} onDone={() => router.refresh()} />

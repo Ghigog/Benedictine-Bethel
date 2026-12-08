@@ -142,15 +142,14 @@ function notReadyMessage(): string {
 
 /** Cheap call to check a key works. */
 export async function testKey(key: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  // A one-token message, so a key without credit or with a tight limit shows up now, not mid-course.
   try {
-    await client(key).models.list({ limit: 1 });
+    await client(key).messages.create({ model: "claude-haiku-5-5", max_tokens: 1, messages: [{ role: "user", content: "Hi" }] });
     return { ok: true };
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return { ok: false, message: "That key was not accepted. Check you copied all of it." };
-    if (e instanceof Anthropic.PermissionDeniedError) return { ok: false, message: "The key works but lacks permission. Check the workspace in the Console." };
     if (e instanceof Anthropic.APIConnectionError) return { ok: false, message: "Couldn't reach Anthropic from the server. Check its internet access." };
-    if (e instanceof Anthropic.APIError) return { ok: false, message: `Anthropic answered ${e.status}: ${e.message}` };
-    return { ok: false, message: String(e) };
+    return { ok: false, message: friendlyError(e) };
   }
 }
 
@@ -165,7 +164,8 @@ export function friendlyError(e: unknown): string {
     const type = body.error?.type || "";
     const code = body.error?.details?.error_code || "";
     const said = body.error?.message || e.message;
-    const quote = said ? ` Anthropic says: "${said}"` : "";
+    const ref = [code && `code ${code}`, e.requestID && `request ${e.requestID}`].filter(Boolean).join(", ");
+    const quote = (said ? ` Anthropic says: "${said}"` : "") + (ref ? ` (${ref})` : "");
     const wait = Number(e.headers?.get?.("retry-after"));
     if (e.status === 401 || type === "authentication_error") return `Your Claude API key was not accepted. Update it in Settings.${quote}`;
     if (e.status === 403 || type === "permission_error") return `Your API key isn't allowed to do this.${quote}`;

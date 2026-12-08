@@ -10,7 +10,6 @@ process.env.DATA_DIR = tmp;
 const VAULT = path.resolve(__dirname, "fixtures/vault");
 
 let mod: {
-  importer: typeof import("@/lib/server/importer");
   vault: typeof import("@/lib/server/vault");
   exporter: typeof import("@/lib/server/exporter");
   viva: typeof import("@/lib/server/viva");
@@ -20,7 +19,6 @@ let mod: {
 
 beforeAll(async () => {
   mod = {
-    importer: await import("@/lib/server/importer"),
     vault: await import("@/lib/server/vault"),
     exporter: await import("@/lib/server/exporter"),
     viva: await import("@/lib/server/viva"),
@@ -77,47 +75,6 @@ describe("the vault", () => {
   it("refuses paths outside the vault", async () => {
     const { safeVaultPath } = await import("@/lib/server/paths");
     expect(() => safeVaultPath("../../etc/passwd")).toThrow();
-  });
-
-  it("imports only books (PDF, EPUB) into the Library, with title and author, and never makes courses", async () => {
-    const lib = fs.mkdtempSync(path.join(os.tmpdir(), "gu-lib-"));
-    fs.mkdirSync(path.join(lib, "assets", "books"), { recursive: true });
-    fs.mkdirSync(path.join(lib, "notes"), { recursive: true });
-    // a PDF with metadata
-    const { PDFDocument } = await import("pdf-lib");
-    const pdf = await PDFDocument.create();
-    pdf.addPage();
-    pdf.setTitle("Guns, Germs, and Steel");
-    pdf.setAuthor("Jared Diamond");
-    fs.writeFileSync(path.join(lib, "assets", "books", "ggs.pdf"), await pdf.save());
-    // a PDF without metadata: the file name gives title and author
-    const bare = await PDFDocument.create();
-    bare.addPage();
-    fs.writeFileSync(path.join(lib, "assets", "Mary Beard - SPQR.pdf"), await bare.save({ updateFieldAppearances: false }));
-    // an EPUB
-    const zip = new JSZip();
-    zip.file("mimetype", "application/epub+zip");
-    zip.file("META-INF/container.xml", '<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>');
-    zip.file("OEBPS/content.opf", '<package><metadata><dc:title>The Histories</dc:title><dc:creator>Herodotus</dc:creator></metadata><manifest><item id="c1" href="c1.xhtml"/></manifest><spine><itemref idref="c1"/></spine></package>');
-    zip.file("OEBPS/c1.xhtml", "<html><body><h1>Book I</h1><p>These are the researches of Herodotus.</p></body></html>");
-    fs.writeFileSync(path.join(lib, "assets", "books", "histories.epub"), await zip.generateAsync({ type: "nodebuffer" }));
-    // things to leave behind
-    fs.writeFileSync(path.join(lib, "notes", "Article on GGS.md"), "# Notes");
-    fs.writeFileSync(path.join(lib, "cover.png"), "png");
-
-    const r = await mod.importer.importFolder(lib);
-    expect(r.books).toBe(3);
-    const { listSources } = await import("@/lib/server/sources");
-    const books = listSources().map((s) => [s.course, s.title, s.author]).sort();
-    expect(books).toEqual([
-      ["Library", "Guns, Germs, and Steel", "Jared Diamond"],
-      ["Library", "SPQR", "Mary Beard"],
-      ["Library", "The Histories", "Herodotus"],
-    ]);
-    expect(mod.vault.listCourses().length).toBe(2);
-
-    const { epubText } = await import("@/lib/server/books");
-    expect(await epubText(path.join(tmp, "vault", "06_Sources", "Library", "histories.epub"))).toContain("researches of Herodotus");
   });
 
   it("guesses title and author from file names", async () => {

@@ -1,7 +1,7 @@
 import { Room } from "@/components/Room";
 import { Crest } from "@/components/Shell";
 import { Rhythm } from "@/components/Rhythm";
-import { Appearance, ClaudeConnect, ImportPanel, ModelPick, NameField, SignOut } from "@/components/SettingsPanels";
+import { Appearance, ClaudeConnect, ModelPick, NameField, SignOut } from "@/components/SettingsPanels";
 import { getSettings, MODELS } from "@/lib/server/settings";
 import { connectProps } from "@/lib/server/connect";
 import { authEnabled } from "@/lib/auth";
@@ -35,12 +35,6 @@ export default function SettingsPage() {
       <Section id="you" title="You">
         <NameField value={s.name} />
         <Appearance />
-      </Section>
-      <Section id="vault" title="Bring in your Obsidian vault">
-        <ImportPanel kind="vault" defaultRepo={process.env.VAULT_REPO || ""} />
-      </Section>
-      <Section id="import" title="Bring in your books">
-        <ImportPanel defaultRepo={process.env.SOURCES_REPO || ""} />
       </Section>
       <Section id="export" title="Export">
         <p className="lbl" style={{ margin: 0 }}>Download every course, lesson, Viva Voce and source as Markdown, ready for Obsidian.</p>

@@ -581,3 +581,6 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .ora-close .ora { text-align: left; }
 
 .ref-aside { opacity: 0.7; }
+
+/* a course laid down: kept whole, out of the plan */
+.card-link.laid { opacity: 0.6; }

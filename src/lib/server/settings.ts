@@ -6,6 +6,7 @@ export type Settings = {
   model: string; // "" = same as Claude Code (API mode falls back to Opus)
   provider: "cli" | "api";
   activeCourses: string[]; // course folder names, in rotation order; empty = all
+  laidDown: string[]; // course folder names set aside: kept whole, out of the plan, resumable
   name: string;
   onboarded: boolean;
 };
@@ -23,6 +24,7 @@ const DEFAULTS: Settings = {
   model: "",
   provider: "api",
   activeCourses: [],
+  laidDown: [],
   name: "Dylan",
   onboarded: false,
 };

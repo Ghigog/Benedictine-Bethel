@@ -40,6 +40,10 @@ Study is framed by two quiet lines, with no prayer and nothing to earn. Above an
 
 The References the syllabus gives each module are kept as a reading list (`/reading/<course>/<module>`). They are the checkboxes already in the syllabus, so ticking one here ticks it in Obsidian too. The plan sets one reading session a week from the current module, about a quarter of the week's hours, taken out of that week and not added to it. After reading you may keep one sentence, saved in the module's `Reading Notes.md`. The Examiner asks one question from the reading at the module's Grand Challenge. A source you cannot get hold of can be set aside (`- [-]`), and a book counts as read through when every reference to it in the course is read. No books need uploading.
 
+## Stability
+
+The app expects two courses open at a time. With two already open, the Drafting Table shows them and asks you to finish one or lay one down before starting another; you can override the warning. A course laid down is kept whole, leaves the plan, and can be taken up again from its page in the Library. Nothing is ever deleted, and starting a course earns nothing.
+
 ## Finishing the work
 
 - **A module ends in its Grand Challenge.** As in the vault, the last lesson of a module is the Challenge the syllabus sets. Its Viva Voce is shown that Challenge and judges the work against it.

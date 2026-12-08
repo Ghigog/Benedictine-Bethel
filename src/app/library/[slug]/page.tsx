@@ -6,7 +6,8 @@ import { Room, CourseCover } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
-import { capstoneState, lessonStage, Stage } from "@/lib/server/plan";
+import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
+import { LayDown } from "@/components/LayDown";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
 import { parseDoc } from "@/lib/server/frontmatter";
@@ -38,6 +39,9 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const finish = plan.finish[`course:${course.slug}`];
   const cap = capstoneState(course, events);
   const reading = readingSummary(course);
+  const standing = courseStanding();
+  const laid = standing.laid.some((c) => c.slug === course.slug);
+  const finished = standing.finished.some((c) => c.slug === course.slug);
 
   return (
     <Room
@@ -162,6 +166,21 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
               </>
             )}
             {cap.state === "passed" && <Link className="btn alt" href={`/capstone/${course.slug}`}>Read the Examiner's notes</Link>}
+          </div>
+        )}
+
+        {!finished && (
+          <div className="panel pad stack enter" style={{ gap: 8 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="kicker">Standing</div>
+              <span className="pill">{laid ? "Laid down" : "Open"}</span>
+            </div>
+            <p className="lbl" style={{ margin: 0 }}>
+              {laid
+                ? `This course is laid down: kept whole and out of the plan.${standing.open.length >= OPEN_COURSE_LIMIT ? ` You already have ${standing.open.length} courses open, so taking it up again will spread your hours thinner.` : ""}`
+                : "This course is open and in the plan. If you need to set it aside, lay it down: it is kept whole, leaves the plan, and can be taken up again."}
+            </p>
+            <LayDown slug={course.slug} laid={laid} />
           </div>
         )}
 

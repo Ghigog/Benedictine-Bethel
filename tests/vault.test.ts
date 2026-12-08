@@ -85,6 +85,48 @@ describe("the vault", () => {
   });
 });
 
+describe("stability", () => {
+  const post = (url: string, body: object) => new Request(`http://x${url}`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+
+  it("warns before a third course is drafted, and lets you override", async () => {
+    // make sure no real Claude can be reached from a test, whatever keys the machine has
+    process.env.CLAUDE_BIN = "/nonexistent/claude";
+    (await import("@/lib/server/settings")).saveSettings({ provider: "cli" });
+    const { courseStanding, OPEN_COURSE_LIMIT } = mod.plan;
+    expect(courseStanding().open.map((c) => c.name)).toEqual(["Pottery", "Weaving"]);
+    expect(OPEN_COURSE_LIMIT).toBe(2);
+    const draft = await import("@/app/api/courses/draft/route");
+    const refused = await draft.POST(post("/api/courses/draft", { subject: "Glassblowing" }));
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error).toContain("You have 2 courses open: Pottery, Weaving");
+    // with the override the warning is passed (the draft then stops only because no Claude is connected here)
+    const allowed = await draft.POST(post("/api/courses/draft", { subject: "Glassblowing", anyway: true }));
+    expect(allowed.status).not.toBe(409);
+    await allowed.text();
+    expect(mod.vault.listCourses().map((c) => c.name)).toEqual(["Pottery", "Weaving"]);
+  });
+
+  it("lays a course down whole, takes it out of the plan, and takes it up again", async () => {
+    const standing = await import("@/app/api/courses/[slug]/standing/route");
+    const params = { params: Promise.resolve({ slug: "weaving" }) };
+    const before = mod.vault.getCourse("weaving")!;
+    expect((await standing.POST(post("/x", { laid: true }), params)).status).toBe(200);
+    expect(mod.plan.courseStanding().open.map((c) => c.name)).toEqual(["Pottery"]);
+    expect(mod.plan.courseStanding().laid.map((c) => c.name)).toEqual(["Weaving"]);
+    expect(mod.plan.orderedCourses().map((c) => c.name)).toEqual(["Pottery"]);
+    expect(mod.plan.currentPlan("2026-12-07").sessions.every((x) => x.courseSlug === "pottery")).toBe(true);
+    expect(mod.vault.getCourse("weaving")).toEqual(before); // nothing in the vault is touched
+    // with one course open there is room to draft again
+    const draft = await import("@/app/api/courses/draft/route");
+    const res = await draft.POST(post("/api/courses/draft", { subject: "Glassblowing" }));
+    expect(res.status).not.toBe(409);
+    await res.text();
+    await standing.POST(post("/x", { laid: false }), params);
+    expect(mod.plan.courseStanding().open.map((c) => c.name)).toEqual(["Pottery", "Weaving"]);
+    expect((await standing.POST(post("/x", { laid: true }), { params: Promise.resolve({ slug: "nope" }) })).status).toBe(404);
+  });
+});
+
 describe("rank and seals from the record", () => {
   it("reads rank from examined work, pays nothing for taps, and gives Perseverance after a Re-examine", () => {
     const { record, profile, allEvents } = mod.events;

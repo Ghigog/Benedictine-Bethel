@@ -1,0 +1,65 @@
+name: Deploy to Lightsail
+
+# Every push to main is checked, built here (never on the server, which is short on memory),
+# copied to the Lightsail instance and switched on. If the new version doesn't answer,
+# the server goes back to the previous one by itself.
+#
+# Needs two repository secrets:
+#   DEPLOY_SSH_KEY  private key that can SSH in as DEPLOY_USER (default ubuntu)
+#   DEPLOY_HOST     the server's address, e.g. 52.200.209.60
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["shells/**", "**/*.md", ".github/workflows/apps.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Same Node as the server, on an older Ubuntu so the native module runs on either.
+    runs-on: ubuntu-22.04
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      SITE: ${{ vars.BETHEL_URL || 'https://bethel.52.200.209.60.sslip.io' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Package
+        run: |
+          cp -r public .next/standalone/
+          mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/
+          cp -r prompts .next/standalone/
+          tar -czf bethel.tar.gz -C .next/standalone .
+          ls -lh bethel.tar.gz
+      - name: Check secrets
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::error::Add the DEPLOY_HOST and DEPLOY_SSH_KEY repository secrets to deploy."
+            exit 1
+          fi
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: Copy and switch on
+        run: |
+          NAME="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          SSH="ssh -i ~/.ssh/deploy -o BatchMode=yes $DEPLOY_USER@$DEPLOY_HOST"
+          scp -i ~/.ssh/deploy -o BatchMode=yes bethel.tar.gz deploy/activate.sh "$DEPLOY_USER@$DEPLOY_HOST:/tmp/"
+          $SSH "bash /tmp/activate.sh '$NAME' /tmp/bethel.tar.gz; s=\$?; rm -f /tmp/activate.sh; exit \$s"
+      - name: Check the site
+        run: curl -fsS -o /dev/null -w "%{http_code}\n" "$SITE/login"

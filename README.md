@@ -103,3 +103,11 @@ Both open https://bethel.52.200.209.60.sslip.io (set in `shells/shell.config.jso
 For an APK that can update in place, add an `ANDROID_KEYSTORE_B64` secret (base64 of a keystore with alias `bethel`) and `ANDROID_KEYSTORE_PASSWORD`. Without them the workflow builds a debug APK, which needs uninstalling before each update.
 
 The Mac app is unsigned. The first time, open it with right-click > Open, or run `xattr -cr "/Applications/Benedictine Bethel.app"`.
+
+## Deploying
+
+The live app is on the Lightsail server at https://bethel.52.200.209.60.sslip.io, run by `bethel.service` from `/opt/bethel/app`, with data and settings in `/opt/bethel/shared`. Caddy serves it from `/etc/caddy/bethel.caddy`.
+
+Every push to `main` deploys (`.github/workflows/deploy.yml`): GitHub runs the type check and tests, builds the app, copies it to the server and switches it on with `deploy/activate.sh`. Each version goes in `/opt/bethel/releases/`, and if a new one doesn't answer within a minute the server goes back to the previous one. It never builds on the server, which is short on memory. You can also run it by hand from the Actions tab.
+
+It needs the repository secrets `DEPLOY_HOST` (the server's IP) and `DEPLOY_SSH_KEY` (a private key allowed to SSH in as `ubuntu`).

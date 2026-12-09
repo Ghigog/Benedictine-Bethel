@@ -1,12 +1,12 @@
 "use client";
-/* Modern chimes, synthesised with Web Audio. Off by default. */
+/* Modern chimes, synthesised with Web Audio. On by default; the speaker button turns them off. */
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 
 export function soundOn(): boolean {
   if (typeof window === "undefined") return false;
-  return localStorage.getItem("gu.sound") === "on";
+  return localStorage.getItem("gu.sound") !== "off";
 }
 
 export function setSound(on: boolean) {

@@ -44,7 +44,11 @@
   --radius: 14px;
   --font: "M PLUS Rounded 1c", system-ui, -apple-system, "Segoe UI", sans-serif;
   --rail: 92px;
-  --dock: 78px;
+  --dock: 84px;
+  /* Phone status bar and gesture bar. env() covers browsers and new Android WebViews;
+     the Android shell can also hand them over as --safe-area-inset-*. */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
 [data-theme="dark"] {
@@ -104,15 +108,15 @@ body {
 
 /* ---------- shell ---------- */
 .app { min-height: 100dvh; display: flex; }
-.stage { flex: 1; min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: var(--dock); }
+.stage { flex: 1; min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(var(--dock) + var(--safe-bottom)); }
 .app.focus .stage { padding-bottom: 0; }
 
 .dock {
-  position: fixed; left: 0; right: 0; bottom: 0; height: var(--dock); z-index: 40;
+  position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--dock) + var(--safe-bottom)); z-index: 40;
   background: linear-gradient(180deg, var(--chrome-a), var(--chrome-b));
   border-top: 1px solid var(--alt-edge);
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
-  padding: 0 8px env(safe-area-inset-bottom, 10px);
+  padding: 0 8px var(--safe-bottom);
   transition: transform 0.4s cubic-bezier(0.2, 1, 0.3, 1);
 }
 .app.focus .dock { transform: translateY(110%); }
@@ -133,10 +137,10 @@ body {
 .rail { display: none; }
 
 .corner {
-  position: fixed; top: 10px; right: 12px; z-index: 45; display: flex; gap: 8px;
+  position: fixed; top: calc(var(--safe-top) + 12px); right: 14px; z-index: 45; display: flex; gap: 10px;
 }
 .round-btn {
-  width: 36px; height: 36px; border-radius: 18px; border: 1px solid var(--alt-edge);
+  width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--alt-edge);
   background: linear-gradient(180deg, var(--alt-a), var(--alt-c)); display: flex; align-items: center; justify-content: center;
   color: var(--mut); cursor: pointer; box-shadow: 0 1px 0 var(--alt-edge);
 }
@@ -156,13 +160,13 @@ body {
 }
 
 /* ---------- rooms (DS split) ---------- */
-.room { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - var(--dock)); animation: roomin 0.45s cubic-bezier(0.2, 1.1, 0.3, 1) both; }
+.room { flex: 1; display: flex; flex-direction: column; min-height: calc(100dvh - var(--dock) - var(--safe-bottom)); animation: roomin 0.45s cubic-bezier(0.2, 1.1, 0.3, 1) both; }
 .app.focus .room { min-height: 100dvh; }
 @keyframes roomin { from { opacity: 0; transform: translateY(18px) scale(1.01); } to { opacity: 1; transform: none; } }
 
 .top {
   background: repeating-linear-gradient(0deg, var(--stripe-a) 0 2px, var(--top-b) 2px 4px);
-  padding: 44px 18px 16px; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: clip; flex: none;
+  padding: calc(var(--safe-top) + 58px) 18px 18px; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: clip; flex: none;
 }
 .top > * { position: relative; z-index: 1; }
 .top.blueprint {
@@ -174,14 +178,16 @@ body {
 .top.blueprint .title-l { color: #fff; }
 .top.blueprint .lbl { color: #d9f1ff; }
 .hinge { height: 14px; background: linear-gradient(180deg, var(--hinge-a), var(--hinge-b) 45%, var(--hinge-c)); border-top: 1px solid var(--hinge-c); border-bottom: 1px solid var(--alt-edge); flex: none; }
-.bot { flex: 1; background: var(--surface); padding: 16px 18px 22px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+.bot { flex: 1; background: var(--surface); padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+/* the content column stacks with a gap on every screen size, so buttons and text never touch */
+.bot > .wide-col { display: flex; flex-direction: column; gap: 14px; }
 
 @media (min-width: 960px) {
   .room { flex-direction: row; min-height: 100dvh; }
-  .top { width: clamp(340px, 34vw, 440px); padding: 34px 26px 26px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; gap: 14px; }
+  .top { width: clamp(340px, 34vw, 440px); padding: calc(var(--safe-top) + 34px) 26px 26px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; gap: 14px; }
   .hinge { width: 14px; height: auto; background: linear-gradient(90deg, var(--hinge-a), var(--hinge-b) 45%, var(--hinge-c)); border: 0; border-left: 1px solid var(--hinge-c); border-right: 1px solid var(--alt-edge); position: sticky; top: 0; height: 100dvh; }
   .bot { padding: 34px clamp(24px, 4vw, 64px) 48px; gap: 14px; }
-  .bot > .wide-col { max-width: 760px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .bot > .wide-col { max-width: 760px; width: 100%; margin: 0 auto; }
 }
 
 .room-name { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: var(--blue); text-transform: uppercase; }
@@ -240,7 +246,7 @@ p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.seg button { height: 40px; border-radius: 12px; border: 1px solid var(--alt-edge); background: linear-gradient(180deg, var(--alt-a), var(--alt-c)); font: 800 13px var(--font); color: var(--ink-3); cursor: pointer; }
+.seg button { min-height: 40px; padding: 6px 10px; line-height: 1.25; border-radius: 12px; border: 1px solid var(--alt-edge); background: linear-gradient(180deg, var(--alt-a), var(--alt-c)); font: 800 13px var(--font); color: var(--ink-3); cursor: pointer; }
 .seg button.on { border-color: var(--blue); color: var(--blue-ink); background: var(--blue-soft); }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -612,3 +618,10 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .writer.full .writer-foot { padding: 10px max(12px, calc(50vw - 420px)); }
 .writer-away { align-items: center; justify-content: center; }
 .writer.full { z-index: 95; }
+
+/* ---------- loading between rooms ---------- */
+.loading { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 60dvh; opacity: 0; animation: loadin 0.25s ease-out 0.12s forwards; }
+@keyframes loadin { to { opacity: 1; } }
+.spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid var(--blue-soft); border-top-color: var(--blue); box-shadow: 0 0 0 4px var(--blue-ring); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }

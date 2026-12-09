@@ -4,7 +4,7 @@ import { setField, parseDoc } from "@/lib/server/frontmatter";
 import { buildPlan, PlanTask } from "@/lib/schedule";
 import { rankFor, standing, streak } from "@/lib/game";
 import { addDays, weekday } from "@/lib/dates";
-import { parseSyllabus } from "@/lib/server/vault";
+import { parseSyllabus, capstoneTitle } from "@/lib/server/vault";
 
 describe("markdown", () => {
   it("renders Obsidian callouts, folds, highlights and wikilinks", () => {
@@ -141,5 +141,18 @@ describe("game", () => {
   it("breaks after two missed days in a row", () => {
     const today = "2026-12-10";
     expect(streak(new Set([addDays(today, -3)]), today).days).toBe(0);
+  });
+});
+
+describe("capstone title block", () => {
+  it("turns the syllabus's LaTeX title into a plain heading and keeps the brief as prose", () => {
+    const text = "# The Final Capstone\n\n## $$\nThe \\ Codex \\ of \\ Origins\n$$\n\nYou will produce a \"Book of Ancestors.\"\n\n---\n# Estimate: Total Hours - 150\n";
+    const { capstone } = parseSyllabus(text);
+    expect(capstone).toBe("## The Codex of Origins\n\nYou will produce a \"Book of Ancestors.\"\n\n---");
+    expect(capstoneTitle(capstone!)).toBe("The Codex of Origins");
+    const html = renderMarkdown(capstone!);
+    expect(html).not.toContain("$$");
+    expect(html).toContain("Book of Ancestors");
+    expect(html).not.toContain("katex");
   });
 });

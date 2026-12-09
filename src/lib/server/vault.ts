@@ -151,7 +151,7 @@ export function parseSyllabus(text: string): { modules: Omit<Module, "lessons" |
   if (capIdx >= 0) {
     const rest = lines.slice(capIdx + 1);
     const end = rest.findIndex((l) => /^#\s/.test(l));
-    capstone = rest.slice(0, end < 0 ? undefined : end).join("\n").trim();
+    capstone = tidyCapstone(rest.slice(0, end < 0 ? undefined : end).join("\n").trim());
   }
   return { modules, totalHours: tot ? parseInt(tot[1], 10) : null, capstone };
 }
@@ -216,6 +216,19 @@ export function readingSummary(c: Course): { read: number; total: number; throug
   const books = new Map<string, Reference[]>();
   for (const r of all) books.set(referenceBook(r.text), [...(books.get(referenceBook(r.text)) || []), r]);
   return { read: all.filter((r) => r.state === "read").length, total: all.length, through: [...books].filter(([, refs]) => refs.every((r) => r.state === "read")).map(([b]) => b) };
+}
+
+/**
+ * The syllabus template writes the Capstone's name as a LaTeX block under an empty heading
+ * ("## $$", "The \\ Codex \\ of \\ Origins", "$$"). Read as Markdown that leaves a "$$" heading and
+ * swallows the brief into maths, so turn it back into a plain heading. Other maths is left alone.
+ */
+export function tidyCapstone(text: string): string {
+  return text.replace(/^(#{1,4})?[ \t]*\$\$[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*\$\$[ \t]*$/m, (all, hashes: string | undefined, body: string, offset: number) => {
+    if (!hashes && text.slice(0, offset).trim()) return all;
+    const name = body.replace(/\\text\{([^}]*)\}/g, "$1").replace(/\\[ ,;:!]?/g, " ").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+    return name ? `${hashes || "##"} ${name}` : all;
+  });
 }
 
 export const CAPSTONE_NOTE = "Capstone - Viva Voce.md";

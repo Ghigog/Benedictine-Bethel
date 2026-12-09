@@ -345,6 +345,14 @@ export function courseProgress(c: Course): { done: number; total: number; pct: n
 }
 
 /** Rename a file or folder inside the vault. */
+export function listDir(rel: string): string[] {
+  return fs.readdirSync(safeVaultPath(rel));
+}
+
+export function removePath(rel: string) {
+  fs.rmSync(safeVaultPath(rel), { recursive: true, force: true });
+}
+
 export function renamePath(fromRel: string, toRel: string) {
   fs.renameSync(safeVaultPath(fromRel), safeVaultPath(toRel));
 }

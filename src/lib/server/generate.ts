@@ -4,7 +4,7 @@ import { parseDoc } from "./frontmatter";
 import { splitExercises } from "../markdown";
 import { toRoman } from "./roman";
 import { listSources } from "./sources";
-import { allLessons, Course, getCourse, getLesson, listCourses, readFile, renamePath, slugify, writeFile } from "./vault";
+import { allLessons, Course, fileExists, getCourse, getLesson, listCourses, listDir, readFile, removePath, renamePath, slugify, writeFile } from "./vault";
 import { COURSES } from "./paths";
 import { allEvents, record } from "./events";
 import { examinerRecord, recordBlock, recordIsEmpty } from "./memory";
@@ -108,7 +108,7 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
   if (mod.lessons.length && redo && mod.dir) {
     // keep the old lessons, out of the way: a folder the course map doesn't read
     if (mod.lessons.some((l) => l.completed)) throw new Error("You've completed lessons in this module, so it can't be rewritten.");
-    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "");
+    const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, "");
     renamePath(mod.dir, `${mod.dir} (replaced ${stamp})`);
     course = getCourse(slug)!;
     mod = course.modules.find((m) => m.number === moduleNumber)!;
@@ -146,7 +146,11 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
   const steps = 1 + L.length * 2;
   const mapText = L.map((l, i) => `${i + 1}. ${l.title} (${l.hours} h): ${l.focus}`).join("\n");
 
+  // lessons are written into a side folder the course map doesn't read, then moved into place
+  // together, so a half-written module never shows up as "open"
   const dir = `${course.dir}/Module ${mod.numeral}`;
+  const staging = `${dir} (writing)`;
+  removePath(staging);
   const written: string[] = [];
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
@@ -165,10 +169,14 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
     const title = l.title.replace(/[\\/:*?"<>|#^[\]]/g, "").replace(/^Lesson\s+[IVXLC\d]+\s*[:.\-–]\s*/i, "").trim().slice(0, 90) || `Lesson ${i + 1}`;
     const tags = ["lesson", ...l.tags.map((t) => slugify(t)).filter(Boolean)].slice(0, 6);
     const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\n---\n\n`;
-    const rel = `${dir}/Lesson ${i + 1} - ${title}.md`;
-    writeFile(rel, fm + body + "\n");
-    written.push(rel);
+    writeFile(`${staging}/Lesson ${i + 1} - ${title}.md`, fm + body + "\n");
+    written.push(`${dir}/Lesson ${i + 1} - ${title}.md`);
   }
+  if (fileExists(dir)) {
+    // the module folder already holds other files (a reading list, say): move the lessons in beside them
+    for (const f of listDir(staging)) renamePath(`${staging}/${f}`, `${dir}/${f}`);
+    removePath(staging);
+  } else renamePath(staging, dir);
 
   // EXERCITIUM: Exercise I for each lesson, appended to its file
   const fresh = getCourse(slug)!.modules.find((m) => m.number === moduleNumber)!;

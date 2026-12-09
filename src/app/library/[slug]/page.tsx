@@ -14,6 +14,7 @@ import { parseDoc } from "@/lib/server/frontmatter";
 import { renderMarkdown } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { niceDate } from "@/lib/dates";
+import { getJob, unlockKey } from "@/lib/server/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,8 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const p = courseProgress(course);
   const plan = currentPlan();
   const hasKey = claudeReady();
-  const firstLocked = course.modules.find((m) => !m.lessons.length);
+  // a module still being written counts as locked, so the next one doesn't offer to start alongside it
+  const firstLocked = course.modules.find((m) => !m.lessons.length || getJob(unlockKey(course.slug, m.number))?.status === "running");
   const want = Number(unlock) || null;
   const syllabus = course.syllabusPath ? renderMarkdown(parseDoc(readFile(course.syllabusPath)).body, { assetUrl: assetUrlFor }) : null;
   const finish = plan.finish[`course:${course.slug}`];
@@ -83,7 +85,11 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
       <div className="stack">
         {course.modules.map((m, i) => {
           const done = m.lessons.length > 0 && m.lessons.every((l) => l.completed);
-          const open = want === m.number || (!want && m.lessons.some((l) => !l.completed));
+          const job = getJob(unlockKey(course.slug, m.number));
+          const writing = job?.status === "running";
+          // a finished job only matters while the module still has no lessons (it failed or stopped)
+          const shown = writing || (job && job.status !== "done" && !m.lessons.length) ? job : null;
+          const open = want === m.number || writing || !!shown || (!want && m.lessons.some((l) => !l.completed));
           return (
             <details key={m.number} className="module enter" open={open} style={{ "--sd": `${0.04 * i}s` } as React.CSSProperties}>
               <summary>
@@ -92,9 +98,9 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                   <b style={{ display: "block" }}>{m.title}</b>
                   <span className="lbl">{m.subtitle || (m.lessons.length ? `${m.lessons.length} lessons` : "Not yet written")}</span>
                 </span>
-                {m.lessons.length ? <span className="pill">{m.lessons.filter((l) => l.completed).length}/{m.lessons.length}</span> : <span className="pill">Locked</span>}
+                {writing ? <span className="pill blue">Being written</span> : m.lessons.length ? <span className="pill">{m.lessons.filter((l) => l.completed).length}/{m.lessons.length}</span> : <span className="pill">Locked</span>}
               </summary>
-              {m.lessons.length > 0 ? (
+              {m.lessons.length > 0 && !writing ? (
                 <div>
                   {m.lessons.map((l) => {
                     const st = lessonStage(l, events);
@@ -125,15 +131,15 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                   {hasKey && !m.lessons.some((l) => l.completed) && (
                     <div className="pad stack" style={{ gap: 6 }}>
                       <p className="lbl" style={{ margin: 0 }}>Not happy with these lessons? Claude can write them again from the original prompts. The old ones are kept in a separate folder.</p>
-                      <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey redo />
+                      <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey redo job={shown} />
                     </div>
                   )}
                 </div>
               ) : (
                 <div className="pad stack">
                   {(m.anchor || m.challenge) && <ModuleBrief anchor={m.anchor} challenge={m.challenge} />}
-                  {m === firstLocked ? (
-                    <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey={hasKey} auto={want === m.number} />
+                  {m === firstLocked || writing ? (
+                    <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey={hasKey} auto={want === m.number} job={shown} />
                   ) : (
                     <p className="lbl" style={{ margin: 0 }}>Opens after Module {firstLocked?.numeral}.</p>
                   )}

@@ -3,10 +3,11 @@
 export type StreamEvent = { type: string; [k: string]: unknown };
 
 /** POST and read an NDJSON stream, calling onEvent for each line. Resolves with the final "done" event. */
-export async function streamPost(url: string, body: BodyInit | object | null, onEvent: (e: StreamEvent) => void): Promise<StreamEvent> {
+export async function streamPost(url: string, body: BodyInit | object | null, onEvent: (e: StreamEvent) => void, opts: { method?: string; signal?: AbortSignal } = {}): Promise<StreamEvent> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const res = await fetch(url, {
-    method: "POST",
+    method: opts.method || "POST",
+    signal: opts.signal,
     body: body == null ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     headers: isForm || body == null ? undefined : { "Content-Type": "application/json" },
   });

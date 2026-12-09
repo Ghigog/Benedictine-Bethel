@@ -1,7 +1,9 @@
 import { unlockModule } from "@/lib/server/generate";
 import { getCourse } from "@/lib/server/vault";
-import { fail, ndjson } from "@/lib/server/http";
+import { fail } from "@/lib/server/http";
+import { clearJob, getJob, startJob, unlockKey, watchJob } from "@/lib/server/jobs";
 
+/** Start writing a module (or join the one already being written). The work runs on the server: leaving the page doesn't stop it. */
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug;
   const course = getCourse(slug);
@@ -9,10 +11,30 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const { module, redo } = (await req.json().catch(() => ({}))) as { module?: number; redo?: boolean };
   const n = Number(module) || course.modules.find((m) => !m.lessons.length)?.number;
   if (!n) return fail("Every module already has lessons.");
-  return ndjson(async (send) => {
-    const files = await unlockModule(slug, n, (e) => send(e), !!redo);
-    const fresh = getCourse(slug)!;
-    const mod = fresh.modules.find((m) => m.number === n)!;
-    return { module: n, lessons: mod.lessons.map((l) => ({ id: l.id, title: l.title, hours: l.hours })), files: files.length };
-  });
+  const key = unlockKey(slug, n);
+  if (getJob(key)?.status !== "running") {
+    clearJob(key);
+    startJob(key, async (send) => {
+      const files = await unlockModule(slug, n, (e) => send(e), !!redo);
+      const mod = getCourse(slug)!.modules.find((m) => m.number === n)!;
+      return { module: n, lessons: mod.lessons.map((l) => ({ id: l.id, title: l.title, hours: l.hours })), files: files.length };
+    });
+  }
+  return watchJob(key);
+}
+
+/** Follow a module that's being written, from wherever it has got to. */
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const slug = (await params).slug;
+  const n = Number(new URL(req.url).searchParams.get("module"));
+  if (!n) return fail("Which module?");
+  return watchJob(unlockKey(slug, n));
+}
+
+/** Dismiss a finished or failed attempt once it has been seen. */
+export async function DELETE(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const slug = (await params).slug;
+  const n = Number(new URL(req.url).searchParams.get("module"));
+  if (n) clearJob(unlockKey(slug, n));
+  return Response.json({ ok: true });
 }

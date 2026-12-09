@@ -5,10 +5,13 @@ import { listCourses, courseProgress } from "@/lib/server/vault";
 import { courseStanding, currentPlan, OPEN_COURSE_LIMIT, orderedCourses } from "@/lib/server/plan";
 import { LayDown } from "@/components/LayDown";
 import { niceDate } from "@/lib/dates";
+import { runningUnlocks } from "@/lib/server/jobs";
+import { toRoman } from "@/lib/server/roman";
 
 export const dynamic = "force-dynamic";
 
 export default function Library() {
+  const writing = runningUnlocks();
   const all = listCourses();
   const standing = courseStanding(all);
   const down = new Set(standing.laid.map((c) => c.slug));
@@ -80,6 +83,7 @@ export default function Library() {
                   <div className="lbl">
                     {c.modules.length} modules · {unlocked} unlocked{c.totalHours ? ` · ${c.totalHours} h` : ""}
                     {finish ? ` · unlocked lessons by ${niceDate(finish)}` : ""}
+                    {writing.filter((w) => w.slug === c.slug).map((w) => ` · Module ${toRoman(w.module)} being written`)}
                   </div>
                   <div className="bar" style={{ marginTop: 8 }}>
                     <div className="fill" style={{ width: `${Math.max(2, p.pct)}%` }} />

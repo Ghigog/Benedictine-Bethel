@@ -4,6 +4,7 @@ import { COURSE_ICONS } from "@/components/mascot-art";
 import { Mascot } from "@/components/Mascot";
 import { listCourses, courseProgress } from "@/lib/server/vault";
 import { courseStanding, OPEN_COURSE_LIMIT, orderedCourses } from "@/lib/server/plan";
+import { runningUnlocks } from "@/lib/server/jobs";
 
 /** The shelf: every course as a book lying flat, spine out, with its symbol,
     its name and how far through it you are. The open book sticks out. */
@@ -20,6 +21,7 @@ export function Shelf({ current }: { current?: string }) {
   const { courses, standing } = shelfCourses();
   const down = new Set(standing.laid.map((c) => c.slug));
   const done = new Set(standing.finished.map((c) => c.slug));
+  const writing = new Set(runningUnlocks().map((w) => w.slug));
   return (
     <>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
@@ -37,7 +39,7 @@ export function Shelf({ current }: { current?: string }) {
           // books differ a little in thickness and length, like a real pile
           const thick = 50 + Math.min(16, hours / 14);
           const inset = [0, 10, 4, 14, 6, 12][i % 6];
-          const state = done.has(c.slug) ? "Finished" : down.has(c.slug) ? "Laid down" : `${p.done}/${p.total}`;
+          const state = writing.has(c.slug) ? "Writing…" : done.has(c.slug) ? "Finished" : down.has(c.slug) ? "Laid down" : `${p.done}/${p.total}`;
           return (
             <Link
               key={c.slug}

@@ -1,42 +1,74 @@
 "use client";
 import { ClaudeGate } from "./SettingsPanels";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { JobState } from "@/lib/server/jobs";
 import { useRouter } from "next/navigation";
 import { streamPost } from "@/lib/client/api";
 import { play } from "@/lib/client/sound";
 import { Mascot } from "./Mascot";
 
 
-export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo = false }: { slug: string; module: number; numeral: string; hasKey: boolean; auto?: boolean; redo?: boolean }) {
+/**
+ * Unlocking runs on the server once started. Leaving the page only stops watching it; coming back
+ * (with `job` from the page) picks the progress up where it is, or shows how it ended.
+ */
+export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo = false, job = null }: { slug: string; module: number; numeral: string; hasKey: boolean; auto?: boolean; redo?: boolean; job?: JobState | null }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [chars, setChars] = useState(0);
-  const stageStart = useRef(0);
-  const latest = useRef(0);
-  const [stage, setStage] = useState<{ label: string; step: number; steps: number }>({ label: "Reading the syllabus", step: 0, steps: 1 });
-  const [err, setErr] = useState<string | null>(null);
+  const running = job?.status === "running";
+  const [busy, setBusy] = useState(running);
+  const [chars, setChars] = useState(job?.chars || 0);
+  const stageStart = useRef(job?.stageChars || 0);
+  const latest = useRef(job?.chars || 0);
+  const [stage, setStage] = useState<{ label: string; step: number; steps: number }>(job?.stage || { label: "Reading the syllabus", step: 0, steps: 1 });
+  const [err, setErr] = useState<string | null>(job && !running ? job.error || null : null);
   const [done, setDone] = useState<{ title: string }[] | null>(null);
+  const watching = useRef<AbortController | null>(null);
 
-  async function go() {
+  async function follow(start: boolean) {
+    watching.current?.abort();
+    const ctl = (watching.current = new AbortController());
     setBusy(true);
     setErr(null);
-    play("whoosh");
     try {
-      const r = await streamPost(`/api/courses/${slug}/unlock`, { module, redo }, (e) => {
-        if (e.type === "progress") setChars((latest.current = Number(e.chars) || 0));
-        if (e.type === "stage") stageStart.current = latest.current;
-        if (e.type === "stage") setStage({ label: String(e.label), step: Number(e.step) || 0, steps: Number(e.steps) || 1 });
-      });
+      const url = `/api/courses/${slug}/unlock`;
+      const r = await streamPost(
+        start ? url : `${url}?module=${module}`,
+        start ? { module, redo } : null,
+        (e) => {
+          if (e.type === "snapshot") {
+            stageStart.current = Number(e.stageChars) || 0;
+            setChars((latest.current = Number(e.chars) || 0));
+            if (e.stage) setStage(e.stage as typeof stage);
+          }
+          if (e.type === "progress") setChars((latest.current = Number(e.chars) || 0));
+          if (e.type === "stage") stageStart.current = latest.current;
+          if (e.type === "stage") setStage({ label: String(e.label), step: Number(e.step) || 0, steps: Number(e.steps) || 1 });
+        },
+        { method: start ? "POST" : "GET", signal: ctl.signal },
+      );
       setDone((r.lessons as { title: string }[]) || []);
+      setBusy(false);
       play("fanfare");
       setTimeout(() => router.refresh(), 1600);
     } catch (e) {
+      if (ctl.signal.aborted) return; // left the page: the work carries on without us
       setErr((e as Error).message);
-      play("notyet");
-    } finally {
       setBusy(false);
+      play("notyet");
     }
   }
+
+  function go() {
+    play("whoosh");
+    void follow(true);
+  }
+
+  // already under way (started earlier, maybe on another device): pick it up
+  useEffect(() => {
+    if (running) void follow(false);
+    return () => watching.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
 
   if (!hasKey)
     return (
@@ -67,17 +99,17 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
           <div className="grow">
             <div className="lbl" style={{ fontWeight: 800 }}>{stage.label}…</div>
             <div className="bar" style={{ marginTop: 6 }}><div className="fill" style={{ width: `${Math.max(4, pct)}%` }} /></div>
-            <div className="lbl" style={{ marginTop: 4 }}>Each lesson is written in full, then its first exercise. This takes several minutes. You can leave the page; the lessons will be waiting.</div>
+            <div className="lbl" style={{ marginTop: 4 }}>Each lesson is written in full, then its first exercise. This takes several minutes. It keeps going if you leave: come back any time to see where it is.</div>
           </div>
         </div>
       ) : (
         redo ? (
           <button className="btn small alt" style={{ alignSelf: "flex-start" }} onClick={go}>Rewrite Module {numeral}</button>
         ) : (
-          <button className={`btn ${auto ? "ding-go" : ""}`} onClick={go}>Unlock Module {numeral}</button>
+          <button className={`btn ${auto && !err ? "ding-go" : ""}`} onClick={go}>{err ? "Try again" : `Unlock Module ${numeral}`}</button>
         )
       )}
-      {err && <div className="note err">{err}</div>}
+      {err && <div className="note err"><b>Module {numeral} wasn't finished.</b> {err}</div>}
     </div>
   );
 }

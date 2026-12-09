@@ -7,6 +7,7 @@ import { Stamps, RankLine } from "@/components/Stamps";
 import { deskData, sessionHref, sessionVerb } from "@/lib/server/desk";
 import { getCourse } from "@/lib/server/vault";
 import { niceDate } from "@/lib/dates";
+import { getJob, unlockKey } from "@/lib/server/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default function Desk() {
   const next = d.next;
   const course = next ? getCourse(next.courseSlug) : null;
   const isToday = next?.date === d.today;
+  const writing = next?.kind === "unlock" && getJob(unlockKey(next.courseSlug, next.module!))?.status === "running";
   return (
     <Room
       name="The Porter's Desk"
@@ -69,7 +71,7 @@ export default function Desk() {
 
       {next ? (
         <Link href={sessionHref(next)} className="btn enter" style={{ "--sd": ".15s" } as React.CSSProperties}>
-          {next.kind === "viva" || next.kind === "defence" ? "Enter the Examination Hall" : next.kind === "capstone" ? "See the Capstone" : next.kind === "reading" ? "Open the reading" : next.kind === "unlock" ? "Unlock the module" : isToday ? "Start reading" : "Start early"}
+          {next.kind === "viva" || next.kind === "defence" ? "Enter the Examination Hall" : next.kind === "capstone" ? "See the Capstone" : next.kind === "reading" ? "Open the reading" : next.kind === "unlock" ? (writing ? "Module being written: see progress" : "Unlock the module") : isToday ? "Start reading" : "Start early"}
         </Link>
       ) : (
         <Link href={d.courseCount ? "/library" : "/new"} className="btn enter">{d.courseCount ? "Open the Library" : "Found your first course"}</Link>

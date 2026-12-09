@@ -57,4 +57,53 @@ describe("unlocking a module", () => {
     expect(dir.some((d) => /^Module I \(replaced /.test(d))).toBe(true);
     expect(dir).toContain("Module I");
   });
+
+  it("keeps a half-written module out of the course map until every lesson is written", async () => {
+    const { unlockModule } = await import("@/lib/server/generate");
+    const { getCourse } = await import("@/lib/server/vault");
+    const seen: number[] = [];
+    await unlockModule("weaving", 1, (e) => {
+      if (e.type === "stage" && e.label.startsWith("Writing Lesson 2")) seen.push(getCourse("weaving")!.modules[0].lessons.length);
+    }, true);
+    expect(seen).toEqual([0]);
+    expect(getCourse("weaving")!.modules[0].lessons).toHaveLength(2);
+    expect(fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving")).some((d) => d.endsWith("(writing)"))).toBe(false);
+  });
+});
+
+describe("background jobs", () => {
+  it("keep running with nobody watching, and remember how they ended", async () => {
+    const { startJob, getJob } = await import("@/lib/server/jobs");
+    let finish!: () => void;
+    startJob("t:1", async (send) => {
+      send({ type: "stage", label: "Writing", step: 1, steps: 2 });
+      await new Promise<void>((r) => (finish = r));
+      return { ok: 1 };
+    });
+    expect(getJob("t:1")).toMatchObject({ status: "running", stage: { label: "Writing" } });
+    // a second start while running joins the same job
+    expect(startJob("t:1", async () => ({})).started).toBe(getJob("t:1")!.started);
+    finish();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(getJob("t:1")).toMatchObject({ status: "done", result: { ok: 1 } });
+  });
+
+  it("report a job cut off by a restart as interrupted, not as still running", async () => {
+    const { getJob } = await import("@/lib/server/jobs");
+    const f = path.join(tmp, "jobs.json");
+    const saved = JSON.parse(fs.readFileSync(f, "utf8"));
+    saved["t:gone"] = { key: "t:gone", status: "running", started: new Date().toISOString(), stage: { label: "x", step: 0, steps: 1 }, chars: 0, stageChars: 0 };
+    fs.writeFileSync(f, JSON.stringify(saved));
+    expect(getJob("t:gone")?.status).toBe("interrupted");
+  });
+
+  it("report failures with the reason", async () => {
+    const { startJob, getJob } = await import("@/lib/server/jobs");
+    startJob("t:2", async () => {
+      throw new Error("Overloaded");
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(getJob("t:2")).toMatchObject({ status: "error" });
+    expect(getJob("t:2")!.error).toBeTruthy();
+  });
 });

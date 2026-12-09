@@ -109,7 +109,9 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
     // keep the old lessons, out of the way: a folder the course map doesn't read
     if (mod.lessons.some((l) => l.completed)) throw new Error("You've completed lessons in this module, so it can't be rewritten.");
     const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, "");
-    renamePath(mod.dir, `${mod.dir} (replaced ${stamp})`);
+    let aside = `${mod.dir} (replaced ${stamp})`;
+    for (let k = 2; fileExists(aside); k++) aside = `${mod.dir} (replaced ${stamp} ${k})`;
+    renamePath(mod.dir, aside);
     course = getCourse(slug)!;
     mod = course.modules.find((m) => m.number === moduleNumber)!;
   }

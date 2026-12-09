@@ -34,8 +34,8 @@ jobs:
         shell: bash
         working-directory: shells/desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Write the app's address
@@ -60,15 +60,16 @@ jobs:
       run:
         working-directory: shells/android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - name: Android SDK (preinstalled on the runner)
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME"
       - run: $GITHUB_WORKSPACE/shells/ci-run.sh npm install --no-audit --no-fund
       - run: $GITHUB_WORKSPACE/shells/ci-run.sh npm run configure
       - run: $GITHUB_WORKSPACE/shells/ci-run.sh npx cap add android

@@ -98,7 +98,7 @@ Target: the existing Lightsail instance behind Caddy. Nothing has been deployed.
 - `shells/desktop`: Electron. Remembers its window size, opens outside links in your browser, and shows a "try again" page when the server can't be reached.
 - `shells/android`: Capacitor. The native project is generated in CI, not kept in the repo.
 
-Both read the server's address from the `BETHEL_URL` repository variable. GitHub Actions (`.github/workflows/apps.yml`) builds the `.dmg`, `.exe` and `.apk` on every change to `shells/`, and a tag like `v0.1.0` publishes them on a Release.
+Both open https://bethel.52.200.209.60.sslip.io (set in `shells/shell.config.json`), or the `BETHEL_URL` repository variable if one is set. GitHub Actions (`.github/workflows/apps.yml`) builds the `.dmg`, `.exe` and `.apk` on every change to `shells/`, and a tag like `v0.1.0` publishes them on a Release.
 
 For an APK that can update in place, add an `ANDROID_KEYSTORE_B64` secret (base64 of a keystore with alias `bethel`) and `ANDROID_KEYSTORE_PASSWORD`. Without them the workflow builds a debug APK, which needs uninstalling before each update.
 

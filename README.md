@@ -90,3 +90,16 @@ Target: the existing Lightsail instance behind Caddy. Nothing has been deployed.
 1. `npm ci && npm run build`, then copy `.next/standalone`, `.next/static` (to `.next/standalone/.next/static`) `public` (to `.next/standalone/public`) and `prompts` (to `.next/standalone/prompts`).
 2. Run `node server.js` from the standalone folder with `PORT`, `DATA_DIR`, `APP_PASSWORD`, `SESSION_SECRET` set, under systemd or pm2 (check which the instance already uses).
 3. Caddy: `university.example.com { reverse_proxy localhost:3000 }`. Caddy handles HTTPS. Streaming responses work as is.
+
+## Desktop and Android apps
+
+`shells/` holds two thin apps that open the hosted Bethel in a window of their own. Your data stays on the server, so the Mac, Windows and Android apps all show the same courses and progress.
+
+- `shells/desktop`: Electron. Remembers its window size, opens outside links in your browser, and shows a "try again" page when the server can't be reached.
+- `shells/android`: Capacitor. The native project is generated in CI, not kept in the repo.
+
+Both read the server's address from the `BETHEL_URL` repository variable. GitHub Actions (`.github/workflows/apps.yml`) builds the `.dmg`, `.exe` and `.apk` on every change to `shells/`, and a tag like `v0.1.0` publishes them on a Release.
+
+For an APK that can update in place, add an `ANDROID_KEYSTORE_B64` secret (base64 of a keystore with alias `bethel`) and `ANDROID_KEYSTORE_PASSWORD`. Without them the workflow builds a debug APK, which needs uninstalling before each update.
+
+The Mac app is unsigned. The first time, open it with right-click > Open, or run `xattr -cr "/Applications/Benedictine Bethel.app"`.

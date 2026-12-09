@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Benedictine Bethel</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; background: #f4f6f7; color: #2a3a44; display: grid; place-items: center; height: 100vh; margin: 0; text-align: center; }
+  button { font: inherit; background: #2fa9de; color: #fff; border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; }
+  p { line-height: 1.5; }
+</style>
+<body>
+  <div>
+    <p id="msg">The porter can't reach the Bethel just now.<br>Check your connection and try again.</p>
+    <button id="retry">Try again</button>
+  </div>
+  <script>
+    const url = new URLSearchParams(location.search).get("url");
+    if (!url) document.getElementById("msg").textContent = "This copy of the app doesn't know the Bethel's address yet.";
+    document.getElementById("retry").onclick = () => { if (url) location.href = url; };
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ModuleBrief } from "@/components/ModuleBrief";
 import { notFound } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
-import { Mascot } from "@/components/Mascot";
+import { Shelf } from "../Shelf";
 import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
 import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
@@ -47,45 +47,44 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
     <Room
       name="The Library"
       doodles="library"
-      top={
-        <>
-          <div className="row">
-            <CourseCover color={course.color} icon={course.icon} size={64} />
-            <div className="grow" style={{ minWidth: 0 }}>
-              <div className="kicker"><Link href="/library">Library</Link> · Course</div>
-              <div className="title-l" style={{ fontSize: 24 }}>{course.name}</div>
-              <div className="lbl">{p.done} of {p.total} lessons passed{course.totalHours ? ` · ${course.totalHours} hours` : ""}</div>
-            </div>
-            <Mascot kind="worm" size={78} className="hide-phone" />
-          </div>
-          <div className="path" aria-label="Module progress">
-            {course.modules.map((m, i) => {
-              const done = m.lessons.length > 0 && m.lessons.every((l) => l.completed);
-              const now = !done && (m.lessons.length > 0 ? m.lessons.some((l) => !l.completed) : m === firstLocked) && !course.modules.slice(0, i).some((x) => x.lessons.some((l) => !l.completed));
-              return (
-                <span key={m.number} style={{ display: "contents" }}>
-                  {i > 0 && <span className={`trk ${done ? "done" : ""}`} />}
-                  <span className={`stn ${done ? "done" : now ? "now" : ""}`} title={`Module ${m.numeral}: ${m.title}`}>{m.numeral}</span>
-                </span>
-              );
-            })}
-            {course.capstone && (
-              <>
-                <span className="trk" />
-                <span className={`stn cap ${cap.state === "passed" ? "done" : cap.state === "ready" ? "now" : ""}`} title="Capstone">★</span>
-              </>
-            )}
-          </div>
-          <div className="lbl">{finish ? `At your pace, the unlocked lessons are done by ${niceDate(finish)}.` : p.total ? "Every unlocked lesson is done." : "Unlock Module I to begin."}</div>
-        </>
-      }
+      top={<Shelf current={course.slug} />}
     >
-      <div className="stack">
+      <div className="row enter">
+        <CourseCover color={course.color} icon={course.icon} size={64} />
+        <div className="grow" style={{ minWidth: 0 }}>
+          <h1 style={{ fontSize: 28 }}>{course.name}</h1>
+          <div className="lbl" style={{ fontSize: 13 }}>
+            {p.done} of {p.total} lessons passed{course.totalHours ? ` · ${course.totalHours} hours` : ""}
+            {finish ? ` · unlocked lessons done by ${niceDate(finish)}` : p.total ? " · every unlocked lesson is done" : " · unlock Module I to begin"}
+          </div>
+        </div>
+      </div>
+      <div className="panel timeline enter">
+        <div className="path big" aria-label="Module progress">
+          {course.modules.map((m, i) => {
+            const done = m.lessons.length > 0 && m.lessons.every((l) => l.completed);
+            const now = !done && (m.lessons.length > 0 ? m.lessons.some((l) => !l.completed) : m === firstLocked) && !course.modules.slice(0, i).some((x) => x.lessons.some((l) => !l.completed));
+            return (
+              <span key={m.number} style={{ display: "contents" }}>
+                {i > 0 && <span className={`trk ${done ? "done" : ""}`} />}
+                <a href={`#module-${m.number}`} className={`stn ${done ? "done" : now ? "now" : ""}`} title={`Module ${m.numeral}: ${m.title}`}>{m.numeral}</a>
+              </span>
+            );
+          })}
+          {course.capstone && (
+            <>
+              <span className="trk" />
+              <a href="#capstone" className={`stn cap ${cap.state === "passed" ? "done" : cap.state === "ready" ? "now" : ""}`} title="Capstone">★</a>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="stack modules">
         {course.modules.map((m, i) => {
           const done = m.lessons.length > 0 && m.lessons.every((l) => l.completed);
           const open = want === m.number || (!want && m.lessons.some((l) => !l.completed));
           return (
-            <details key={m.number} className="module enter" open={open} style={{ "--sd": `${0.04 * i}s` } as React.CSSProperties}>
+            <details key={m.number} id={`module-${m.number}`} className="module enter" open={open} style={{ "--sd": `${0.04 * i}s` } as React.CSSProperties}>
               <summary>
                 <span className={`mnum ${done ? "done" : ""}`}>{m.numeral}</span>
                 <span className="grow" style={{ minWidth: 0 }}>
@@ -142,7 +141,8 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
             </details>
           );
         })}
-
+      </div>
+      <div className="stack">
         {reading.total > 0 && (
           <div className="panel pad stack enter" style={{ gap: 4 }}>
             <div className="kicker">Reading</div>

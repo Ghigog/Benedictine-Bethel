@@ -625,3 +625,35 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid var(--blue-soft); border-top-color: var(--blue); box-shadow: 0 0 0 4px var(--blue-ring); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* The Library pile: courses as books lying flat, spines out */
+.pile { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 0; }
+.book { display: flex; align-items: center; gap: 12px; padding: 0 14px 0 10px; margin-left: 0; border-radius: 4px 10px 10px 4px; border: 1px solid rgba(0, 0, 0, 0.14); color: #fff; text-decoration: none; position: relative; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.1); transition: transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.2s; flex: none; }
+.book:hover { color: #fff; transform: translateX(6px); }
+.book.pick { transform: translateX(14px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.1), 0 0 0 4px var(--blue-ring), 0 0 0 5px #9bddf8; }
+.book.laid { opacity: 0.6; }
+.book:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #9bddf8; }
+.book .emblem { width: 34px; height: 34px; border-radius: 17px; border: 2px solid rgba(255, 255, 255, 0.75); display: flex; align-items: center; justify-content: center; flex: none; }
+.book-name { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); }
+.book-bar { height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.2); overflow: hidden; display: block; }
+.book-bar > span { display: block; height: 100%; background: #ffd65a; border-radius: 3px; transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.book-count { font-size: 12px; font-weight: 800; flex: none; white-space: nowrap; }
+.book .ribbon { position: absolute; top: -4px; right: 58px; width: 8px; height: 16px; background: var(--gold); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
+.book.ghost { height: 46px; justify-content: center; margin-right: 18px; background: repeating-linear-gradient(45deg, var(--stripe-b) 0 6px, var(--line-2) 6px 12px); border: 1.5px dashed var(--mut-2); color: var(--ink-3); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: none; }
+.book.ghost:hover { color: var(--ink-3); }
+.pile-base { display: block; height: 10px; border-radius: 3px; background: var(--hinge-a); box-shadow: 0 5px 0 -1px var(--alt-edge); margin-top: 2px; }
+
+/* the course beside it: a module timeline, then every module and lesson */
+.timeline { padding: 18px 22px; }
+.path.big .stn { width: 34px; height: 34px; border-radius: 17px; font-size: 11px; text-decoration: none; }
+.path.big a.stn:hover { border-color: var(--blue); color: var(--blue); }
+.path.big a.stn.done:hover { color: #fff; }
+@media (min-width: 960px) {
+  .modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .modules > .module[open] { grid-column: 1 / -1; }
+}
+@media (max-width: 959px) {
+  .pile .book { height: 48px !important; }
+  .path.big .stn { width: 28px; height: 28px; font-size: 10px; }
+  .timeline { padding: 14px 12px; }
+}

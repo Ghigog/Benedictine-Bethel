@@ -108,6 +108,6 @@ The Mac app is unsigned. The first time, open it with right-click > Open, or run
 
 The live app is on the Lightsail server at https://bethel.52.200.209.60.sslip.io, run by `bethel.service` from `/opt/bethel/app`, with data and settings in `/opt/bethel/shared`. Caddy serves it from `/etc/caddy/bethel.caddy`.
 
-Every push to `main` deploys (`.github/workflows/deploy.yml`): GitHub runs the type check and tests, builds the app, copies it to the server and switches it on with `deploy/activate.sh`. Each version goes in `/opt/bethel/releases/`, and if a new one doesn't answer within a minute the server goes back to the previous one. It never builds on the server, which is short on memory. You can also run it by hand from the Actions tab.
+Deploying is manual: on GitHub, open Actions > Deploy to Lightsail > Run workflow (`.github/workflows/deploy.yml`). It runs the type check and tests, builds the app, copies it to the server and switches it on with `deploy/activate.sh`. Each version goes in `/opt/bethel/releases/`, and if a new one doesn't answer within a minute the server goes back to the previous one. It never builds on the server, which is short on memory. Checks alone run on every push and pull request (`.github/workflows/ci.yml`).
 
 It needs the repository secrets `DEPLOY_HOST` (the server's IP) and `DEPLOY_SSH_KEY` (a private key allowed to SSH in as `ubuntu`).

@@ -1,17 +1,14 @@
 name: Deploy to Lightsail
 
-# Every push to main is checked, built here (never on the server, which is short on memory),
-# copied to the Lightsail instance and switched on. If the new version doesn't answer,
-# the server goes back to the previous one by itself.
+# Run by hand: Actions > Deploy to Lightsail > Run workflow. It checks, builds here (never on
+# the server, which is short on memory), copies the app to the Lightsail instance and switches
+# it on. If the new version doesn't answer, the server goes back to the previous one by itself.
 #
 # Needs two repository secrets:
 #   DEPLOY_SSH_KEY  private key that can SSH in as DEPLOY_USER (default ubuntu)
 #   DEPLOY_HOST     the server's address, e.g. 52.200.209.60
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["shells/**", "**/*.md", ".github/workflows/apps.yml"]
   workflow_dispatch:
 
 concurrency:

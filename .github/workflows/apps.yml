@@ -39,7 +39,8 @@ jobs:
           node-version: 22
       - name: Write the app's address
         shell: bash
-        run: node -e 'require("fs").writeFileSync("shell.config.json", JSON.stringify({ url: process.env.BETHEL_URL }))'
+        run: |
+          node -e 'require("fs").writeFileSync("shell.config.json", JSON.stringify({ url: process.env.BETHEL_URL }))'
       - run: npm install --no-audit --no-fund
       - run: npm run ${{ matrix.script }}
         env:

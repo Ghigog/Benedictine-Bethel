@@ -1,0 +1,30 @@
+{
+  "name": "benedictine-bethel-desktop",
+  "productName": "Benedictine Bethel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop shell for Benedictine Bethel: opens the hosted app in its own window.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.benedictinebethel.desktop",
+    "productName": "Benedictine Bethel",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "offline.html", "shell.config.json"],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "identity": null
+    },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": true }
+  }
+}

@@ -10,13 +10,16 @@ import { renderMarkdown } from "@/lib/markdown";
 export const dynamic = "force-dynamic";
 
 /* Lectio: a module's References, read slowly, one a week. */
-export default async function ReadingPage({ params }: { params: Promise<{ slug: string; module: string }> }) {
+export default async function ReadingPage({ params, searchParams }: { params: Promise<{ slug: string; module: string }>; searchParams: Promise<{ from?: string }> }) {
   const { slug, module } = await params;
+  const { from } = await searchParams;
   const course = getCourse(slug);
   const mod = course?.modules.find((m) => m.number === Number(module));
   if (!course || !mod) notFound();
   const notes = readingNotes(mod);
   const read = mod.references.filter((r) => r.state === "read").length;
+  // come from a lesson? the way back goes to it
+  const lesson = from ? mod.lessons.find((l) => l.id === from) : null;
   return (
     <Room
       name="The Reading Room"
@@ -33,7 +36,7 @@ export default async function ReadingPage({ params }: { params: Promise<{ slug: 
       }
     >
       <p className="lbl" style={{ margin: 0 }}>
-        The syllabus names these for this module. The plan gives them one session a week. Read slowly, keep one sentence, and the Examiner will ask about the reading at the module's Grand Challenge. If you cannot get hold of one, set it aside.
+        The syllabus names these for this module. They are here whenever you want them, and once the module's first lesson is studied the plan also gives them one session a week. Read slowly, keep one sentence, and the Examiner will ask about the reading at the module's Grand Challenge. If you cannot get hold of one, set it aside.
       </p>
       {mod.references.length ? (
         <ReadingList
@@ -45,7 +48,8 @@ export default async function ReadingPage({ params }: { params: Promise<{ slug: 
       ) : (
         <div className="note">The syllabus lists no references for this module.</div>
       )}
-      <Link className="btn alt" href={`/library/${course.slug}`}>Back to the course</Link>
+      {lesson && <Link className="btn" href={`/lesson/${lesson.id}`}>Back to {lesson.title}</Link>}
+      <Link className="btn alt" href={`/library/${course.slug}#lectio`}>Back to the course</Link>
     </Room>
   );
 }

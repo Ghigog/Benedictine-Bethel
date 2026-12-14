@@ -150,9 +150,22 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
       </div>
       <div className="stack">
         {reading.total > 0 && (
-          <div className="panel pad stack enter" style={{ gap: 4 }}>
-            <div className="kicker">Reading</div>
-            <div>{reading.read} of {reading.total} references read.</div>
+          <div className="panel pad stack enter" id="lectio" style={{ gap: 4 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="kicker">Lectio</div>
+              <span className="pill">{reading.read} of {reading.total} read</span>
+            </div>
+            <p className="lbl" style={{ margin: 0 }}>Each module's reading, always open. Read ahead, or come back to it at any time.</p>
+            {course.modules.filter((m) => m.references.length > 0).map((m) => (
+              <Link key={m.number} href={`/reading/${course.slug}/${m.number}`} className="lrow">
+                <span className="stn" style={{ width: 22, height: 22, fontSize: 11 }}>{m.numeral}</span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <b style={{ fontSize: 15 }}>{m.title}</b>
+                  <span className="lbl" style={{ display: "block" }}>{m.references.map((r) => r.text.replace(/[*_`]/g, "")).join(" · ")}</span>
+                </span>
+                <span className="pill">{m.references.filter((r) => r.state === "read").length}/{m.references.length}</span>
+              </Link>
+            ))}
             <div className="lbl">{reading.through.length ? `Read through: ${reading.through.join(", ")}.` : "No book read through yet. A book is read through when every reference to it in the course is read."}</div>
           </div>
         )}

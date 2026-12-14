@@ -2,7 +2,8 @@ import { claudeReady } from "@/lib/server/claude";
 import { notFound } from "next/navigation";
 import { Room } from "@/components/Room";
 import { Reader } from "@/components/Reader";
-import { getLesson, readFile } from "@/lib/server/vault";
+import Link from "next/link";
+import { getLesson, readFile, referenceBook } from "@/lib/server/vault";
 import { parseDoc } from "@/lib/server/frontmatter";
 import { renderMarkdown, splitExercises } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
@@ -30,6 +31,10 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const nextLesson = module.lessons[idx + 1] || null;
   // as in the vault, the last lesson of a module is where its Grand Challenge is met
   const isChallenge = !nextLesson && !!module.challenge;
+  // the lesson may lean on the module's reading: point to it now rather than assume it is done
+  const toRead = stage === "read" ? module.references.filter((x) => x.state === "open") : [];
+  const leanedOn = new Set(toRead.filter((x) => body.toLowerCase().includes(referenceBook(x.text).toLowerCase())).map((x) => x.index));
+  const readingList = [...toRead].sort((a, b) => Number(leanedOn.has(b.index)) - Number(leanedOn.has(a.index)));
 
   return (
     <Room
@@ -59,6 +64,23 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {rest && (
             <div className="note">
               <b>Rest until {niceDate(rest.until)}.</b> The lesson before this one, {rest.after}, asks for a Recovery Period{rest.text ? `: ${rest.text.replace(/[.\s]+$/, "")}` : ""}. The plan keeps it. You may begin early if you choose.
+            </div>
+          )}
+          {readingList.length > 0 && (
+            <div className="note stack" style={{ gap: 6 }}>
+              <b>Read first, if you can.</b>
+              <span>
+                This lesson may draw on the module's reading. These are not marked read yet: go and read them now, then come back to the lesson. If you cannot get hold of a source, set it aside in the Reading Room and carry on.
+              </span>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {readingList.map((x) => (
+                  <li key={x.index}>
+                    <span dangerouslySetInnerHTML={{ __html: renderMarkdown(x.text).replace(/^<p>|<\/p>\s*$/g, "") }} />
+                    {leanedOn.has(x.index) && <span className="lbl"> · named in this lesson</span>}
+                  </li>
+                ))}
+              </ul>
+              <Link className="btn alt" style={{ alignSelf: "flex-start" }} href={`/reading/${course.slug}/${module.number}?from=${encodeURIComponent(lesson.id)}`}>Open the reading</Link>
             </div>
           )}
           {lesson.recoveryText && stage !== "read" && <div className="lbl">Recovery Period after this lesson: {lesson.recoveryText}</div>}

@@ -21,6 +21,8 @@ export type PlanTask = {
   notBefore?: string;
   /** The lesson whose Recovery Period `notBefore` comes from, and the first day of that rest. */
   restAfter?: { title: string; from: string };
+  /** Reading only: the lesson whose study must be finished, on an earlier day, before this is planned. */
+  afterLesson?: string;
 };
 
 /** A stretch of rest the plan keeps between two lessons. `until` is the first day study may resume. */
@@ -65,9 +67,11 @@ export function buildPlan(input: PlanInput): { sessions: Session[]; finish: Reco
     let cap = perDay;
     // the week's reading comes first, on the first study day of the week that is still to come
     const wk = addDays(date, -((weekday(date) + 6) % 7));
-    if (reading && reading.items.length && readWeek !== wk) {
+    // a module's reading waits until its first lesson has been studied: a module opens on its first lesson
+    const ri = reading && readWeek !== wk ? reading.items.findIndex((t) => !t.afterLesson || (studyDone[t.afterLesson] && studyDone[t.afterLesson] < date)) : -1;
+    if (reading && ri >= 0) {
       readWeek = wk;
-      const t = reading.items.shift()!;
+      const t = reading.items.splice(ri, 1)[0];
       const take = Math.min(reading.hours, cap);
       cap = Math.max(0, +(cap - take).toFixed(3));
       sessions.push({ ...t, kind: "reading", hours: take, date, minutes: Math.round(take * 60), part: 1, parts: 1 });

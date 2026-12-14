@@ -5,7 +5,7 @@ import { Reader } from "@/components/Reader";
 import Link from "next/link";
 import { getLesson, readFile, referenceBook } from "@/lib/server/vault";
 import { parseDoc } from "@/lib/server/frontmatter";
-import { renderMarkdown, splitExercises } from "@/lib/markdown";
+import { lessonPages, renderMarkdown, splitExercises } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { lessonStage, restingUntil } from "@/lib/server/plan";
 import { niceDate } from "@/lib/dates";
@@ -22,6 +22,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const { body } = parseDoc(readFile(lesson.path));
   const { main, exercises } = splitExercises(body);
   const r = (md: string) => renderMarkdown(md, { assetUrl: assetUrlFor });
+  // one section to a page; the module's introduction is lifted out and shown in the Library instead
+  const { module: intro, pages } = lessonPages(main);
   const events = allEvents();
   const stage = lessonStage(lesson, events);
   // still inside the Recovery Period of the lesson before? Say so; the door stays open
@@ -91,7 +93,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
         lessonId={lesson.id}
         courseSlug={course.slug}
         stage={stage}
-        main={r(main)}
+        pages={pages.map((p) => ({ title: p.title, html: r(p.md) }))}
+        moduleIntroHref={intro ? `/library/${course.slug}#module-${module.number}` : null}
         exercises={exercises.map((e) => ({ title: e.title, html: r(e.md) }))}
         hasKey={claudeReady()}
         opening={OPENING_QUESTION}

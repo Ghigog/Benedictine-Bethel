@@ -12,7 +12,7 @@ Seven campus rooms, each with a resident:
 |---|---|---|
 | Porter's Desk (`/`) | Ding the bell | Today's letter, study stamps, your rank |
 | Library (`/library`) | Wormsley the bookworm | Course shelf, modules, lessons, unlock the next module |
-| Reading Room (`/lesson/...`) | | Lesson, exercises, write a new exercise, mark progress |
+| Reading Room (`/lesson/...`) | | Lesson one section to a page (tap Next, or swipe), exercises, write a new exercise, mark progress. The module's introduction and Cartographer's Directive, written into its first lesson, show with the module in the Library instead |
 | Examination Hall (`/viva/...`, `/capstone/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict. Also the Capstone Defence |
 | Observatory (`/week`) | Tick the clock | The plan, study days and hours, write deadlines into lessons |
 | Archive (`/archive`) | Drawers | Sources per course (PDF, Markdown, notes), export |

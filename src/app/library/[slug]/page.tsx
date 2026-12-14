@@ -6,7 +6,7 @@ import { Room, CourseCover } from "@/components/Room";
 import { Shelf } from "../Shelf";
 import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
-import { moduleLibrary } from "@/lib/server/reading";
+import { moduleIntroduction, moduleLibrary } from "@/lib/server/reading";
 import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
 import { LayDown } from "@/components/LayDown";
 import { currentPlan } from "@/lib/server/plan";
@@ -97,6 +97,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
           const writing = job?.status === "running";
           // a finished job only matters while the module still has no lessons (it failed or stopped)
           const shown = writing || (job && job.status !== "done" && !m.lessons.length) ? job : null;
+          const intro = m.lessons.length && !writing ? moduleIntroduction(m) : null;
           const open = want === m.number || writing || !!shown || (!want && m.lessons.some((l) => !l.completed));
           return (
             <details key={m.number} id={`module-${m.number}`} className="module enter" open={open} style={{ "--sd": `${0.04 * i}s` } as React.CSSProperties}>
@@ -110,6 +111,20 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
               </summary>
               {m.lessons.length > 0 && !writing ? (
                 <div>
+                  {intro && (
+                    <div className="pad">
+                      <section className="brief-card anchor">
+                        <div className="brief-head">
+                          <span className="brief-badge" aria-hidden>✦</span>
+                          <div>
+                            <div className="kicker">Module introduction</div>
+                            <div className="brief-title">{intro.title.replace(/^Module\s+[IVXLC\d]+\s*[:.\-–—]\s*/i, "") || m.title}</div>
+                          </div>
+                        </div>
+                        {intro.md && <div className="prose brief-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(intro.md, { assetUrl: assetUrlFor }) }} />}
+                      </section>
+                    </div>
+                  )}
                   {m.lessons.map((l) => {
                     const st = lessonStage(l, events);
                     return (

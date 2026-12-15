@@ -5,8 +5,6 @@ import { notFound } from "next/navigation";
 import { Room, CourseCover } from "@/components/Room";
 import { Shelf } from "../Shelf";
 import { UnlockModule } from "@/components/UnlockModule";
-import { UpdateModule } from "@/components/UpdateModule";
-import { lessonsToUpdate, updateKey } from "@/lib/server/update";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
 import { moduleBooks, moduleIntroduction, uniqueBooks } from "@/lib/server/reading";
 import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
@@ -154,13 +152,6 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                       </Link>
                     );
                   })}
-                  {(() => {
-                    // lessons written before the current rules, not yet passed: offer to bring them up to date
-                    const upd = getJob(updateKey(course.slug, m.number));
-                    const todo = lessonsToUpdate(m);
-                    if (!todo.length && upd?.status !== "running") return null;
-                    return <UpdateModule slug={course.slug} module={m.number} numeral={m.numeral} lessons={todo.map((l) => ({ number: l.number, title: l.title }))} hasKey={hasKey} job={upd} />;
-                  })()}
                   {m.references.length > 0 && (
                     <Link href={`/reading/${course.slug}/${m.number}`} className="lrow">
                       <span className="stn" style={{ width: 22, height: 22, fontSize: 11 }}>¶</span>

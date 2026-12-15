@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { streamMarkdown } from "./claude";
+import { NoKeyError, streamMarkdown } from "./claude";
 import { dossierNames } from "./dossier";
 import { lessonEvents } from "./events";
 import { parseDoc, setField } from "./frontmatter";
@@ -7,8 +7,8 @@ import { LOOKUP_NOTE, moduleContext, planBoard, writeExercise } from "./generate
 import { systemPrompt } from "./prompts";
 import { reflectionsPath } from "./reflections";
 import { writeSpec } from "./board";
-import { safeVaultPath } from "./paths";
-import { fileExists, getCourse, Lesson, Module, readFile, writeFile } from "./vault";
+import { dataDir, safeVaultPath } from "./paths";
+import { fileExists, getCourse, Lesson, listCourses, Module, readFile, writeFile } from "./vault";
 import { ymd } from "../dates";
 
 /*
@@ -130,5 +130,37 @@ export async function updateModule(slug: string, moduleNumber: number, onEvent: 
   return { updated: out.map((o) => o.lesson.title), aside, noExercise };
 }
 
-export const updateKey = (slug: string, module: number) => `update:${slug}:${module}`;
+export const UPDATE_ALL = "update:all";
+
+export type ModuleOutcome = { course: string; module: string; lessons: string[]; aside?: string; noExercise?: number[]; error?: string };
+
+/** Every module of every course, one after another; each module all or nothing. A module that fails is left as it
+ *  was and the rest carry on. The full outcome (with names) is written to DATA_DIR/lesson-update-report.json on the
+ *  server; what this returns is counts only. */
+export async function updateAll(onEvent: (e: UpdateEvent) => void = () => {}) {
+  const work = listCourses().flatMap((c) => c.modules.filter((m) => lessonsToUpdate(m).length).map((m) => ({ c, m })));
+  const steps = work.length;
+  const outcomes: ModuleOutcome[] = [];
+  for (let i = 0; i < work.length; i++) {
+    const { c, m } = work[i];
+    const lessons = lessonsToUpdate(m).map((l) => `Lesson ${l.number} - ${l.title}`);
+    onEvent({ type: "stage", label: `Module ${i + 1} of ${steps}`, step: i, steps });
+    try {
+      const r = await updateModule(c.slug, m.number, (e) => e.type === "progress" && onEvent(e));
+      outcomes.push({ course: c.name, module: m.numeral, lessons, aside: r.aside, noExercise: r.noExercise });
+    } catch (e) {
+      if (e instanceof NoKeyError) throw e; // Claude isn't set up: no point trying the rest
+      outcomes.push({ course: c.name, module: m.numeral, lessons, error: (e as Error).message });
+    }
+    fs.writeFileSync(`${dataDir()}/lesson-update-report.json`, JSON.stringify({ when: new Date().toISOString(), outcomes }, null, 2));
+  }
+  const ok = outcomes.filter((o) => !o.error);
+  return {
+    modules: work.length,
+    modulesUpdated: ok.length,
+    modulesFailed: outcomes.length - ok.length,
+    lessonsUpdated: ok.reduce((n, o) => n + o.lessons.length, 0),
+    lessonsWithoutExercise: ok.reduce((n, o) => n + (o.noExercise?.length || 0), 0),
+  };
+}
 

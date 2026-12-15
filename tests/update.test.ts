@@ -131,4 +131,14 @@ describe("updating a module to the new lesson rules", () => {
     expect(lessonsToUpdate(getCourse("masonry")!.modules[0])).toEqual([]);
     await expect(updateModule("masonry", 1)).rejects.toThrow(/already up to date or passed/);
   });
+
+  it("runs over every course once, leaving a report on the server and returning counts only", async () => {
+    seed();
+    const { updateAll } = await import("@/lib/server/update");
+    const r = await updateAll();
+    expect(r).toEqual({ modules: 1, modulesUpdated: 1, modulesFailed: 0, lessonsUpdated: 2, lessonsWithoutExercise: 0 });
+    const report = JSON.parse(fs.readFileSync(path.join(tmp, "lesson-update-report.json"), "utf8"));
+    expect(report.outcomes[0].lessons).toEqual(["Lesson 2 - Raise the Courses", "Lesson 3 - Cap the Wall"]);
+    expect(await updateAll()).toEqual({ modules: 0, modulesUpdated: 0, modulesFailed: 0, lessonsUpdated: 0, lessonsWithoutExercise: 0 });
+  });
 });

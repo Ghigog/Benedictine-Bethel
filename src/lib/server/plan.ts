@@ -22,12 +22,6 @@ export function lessonStage(l: Lesson, events: GameEvent[]): Stage {
   return "read";
 }
 
-/** Has the student begun any lesson of this module: read it, done an exercise, or sat a Viva?
- *  Such a module is never rewritten, because the progress belongs to these lessons. */
-export function moduleBegun(lessons: Lesson[], events: GameEvent[]): boolean {
-  return lessons.some((l) => !!l.vivaPath || lessonStage(l, events) !== "read");
-}
-
 export function capstoneId(slug: string): string {
   return `${slug}/capstone`;
 }

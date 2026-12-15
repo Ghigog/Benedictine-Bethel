@@ -12,7 +12,7 @@ import { Mascot } from "./Mascot";
  * Unlocking runs on the server once started. Leaving the page only stops watching it; coming back
  * (with `job` from the page) picks the progress up where it is, or shows how it ended.
  */
-export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo = false, job = null }: { slug: string; module: number; numeral: string; hasKey: boolean; auto?: boolean; redo?: boolean; job?: JobState | null }) {
+export function UnlockModule({ slug, module, numeral, hasKey, auto = false, job = null }: { slug: string; module: number; numeral: string; hasKey: boolean; auto?: boolean; job?: JobState | null }) {
   const router = useRouter();
   const running = job?.status === "running";
   const [busy, setBusy] = useState(running);
@@ -22,7 +22,6 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
   const [stage, setStage] = useState<{ label: string; step: number; steps: number }>(job?.stage || { label: "Reading the syllabus", step: 0, steps: 1 });
   const [err, setErr] = useState<string | null>(job && !running ? job.error || null : null);
   const [done, setDone] = useState<{ title: string }[] | null>(null);
-  const [asking, setAsking] = useState(false);
   const watching = useRef<AbortController | null>(null);
 
   async function follow(start: boolean) {
@@ -34,7 +33,7 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
       const url = `/api/courses/${slug}/unlock`;
       const r = await streamPost(
         start ? url : `${url}?module=${module}`,
-        start ? { module, redo } : null,
+        start ? { module } : null,
         (e) => {
           if (e.type === "snapshot") {
             stageStart.current = Number(e.stageChars) || 0;
@@ -104,21 +103,7 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
           </div>
         </div>
       ) : (
-        redo ? (
-          asking ? (
-            <div className="note warm stack" style={{ gap: 8 }}>
-              <span><b>Write Module {numeral} again?</b> These lessons move to a folder named “Module {numeral} (replaced …)” and new ones are written in their place. It takes several minutes and can't be stopped once started.</span>
-              <div className="row" style={{ gap: 8 }}>
-                <button className="btn small" onClick={() => { setAsking(false); go(); }}>Yes, rewrite it</button>
-                <button className="btn small alt" onClick={() => setAsking(false)}>Keep these lessons</button>
-              </div>
-            </div>
-          ) : (
-            <button className="btn small alt" style={{ alignSelf: "flex-start" }} onClick={() => setAsking(true)}>Rewrite Module {numeral}…</button>
-          )
-        ) : (
-          <button className={`btn ${auto && !err ? "ding-go" : ""}`} onClick={go}>{err ? "Try again" : `Unlock Module ${numeral}`}</button>
-        )
+        <button className={`btn ${auto && !err ? "ding-go" : ""}`} onClick={go}>{err ? "Try again" : `Unlock Module ${numeral}`}</button>
       )}
       {err && <div className="note err"><b>Module {numeral} wasn't finished.</b> {err}</div>}
     </div>

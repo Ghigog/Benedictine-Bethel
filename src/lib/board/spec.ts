@@ -1,0 +1,182 @@
+/* The Lab board's plan: the list of sections the lesson generator writes for a lesson's Lab.
+   Bethel lays the sections out on the whiteboard; the student fills them; the Examiner reads them back.
+   Shared by the server (generation, the Viva) and the browser (layout, the Lab guide). */
+
+export const KINDS = [
+  "instruction", // a box of directions and nothing else
+  "checklist", // what to bring, ticked off
+  "excerpt", // paste a passage and mark it up
+  "slots", // a few numbered answers ("three facts")
+  "prediction", // one answer, written first and then locked
+  "statement", // a short piece written on the board, with a word limit
+  "writing", // a long piece, typed on a page that sits on the board
+  "table", // headers given, cells empty
+  "trials", // one card per trial: stopwatch, photographs, a note
+  "photos", // photographs or screenshots as evidence
+  "drawing", // an empty area with a prompt
+  "figure", // pieces to pick up and move
+  "cards", // cards to arrange and join
+  "map", // a live map to draw on in layers
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+export type Layer = { name: string; colour: string };
+
+export type Section = {
+  id: string; // s1, s2 ... given by Bethel, stable for the life of the board
+  kind: Kind;
+  title: string;
+  instructions: string;
+  items: string[]; // checklist: things to bring · slots, photos: labels · excerpt: sources · trials: trial names · cards: cards already written · figure: piece labels
+  columns: string[]; // table
+  rows: string[]; // table: row names ("" for a nameless row)
+  photos: string[]; // trials: the photographs wanted of each trial
+  words: number; // statement, writing: the limit (0 for none)
+  timer: boolean; // trials: a stopwatch on each card
+  waitMinutes: number; // trials: a wait Bethel counts down (0 for none)
+  blank: number; // cards: empty cards to add
+  feed: string; // table: id of the trials or map section that fills it, or ""
+  figure: "" | "world"; // figure: a set of pieces Bethel can supply
+  lat: number; // map: where it opens
+  lon: number;
+  widthKm: number; // map: how much ground the opening view shows, side to side
+  layers: Layer[]; // map: one pencil colour each
+  circlesKm: number[]; // map: the compass radii the Lab asks for
+  pins: number; // map: how many places to pin (0 for none)
+};
+export type BoardSpec = { version: 1; sections: Section[] };
+
+/** What the generator is asked for: every field present, unused ones empty, so the schema stays flat. */
+export const SPEC_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["sections"],
+  properties: {
+    sections: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["kind", "title", "instructions", "items", "columns", "rows", "photos", "words", "timer", "waitMinutes", "blank", "feed", "figure", "lat", "lon", "widthKm", "layers", "circlesKm", "pins"],
+        properties: {
+          kind: { type: "string", enum: [...KINDS] },
+          title: { type: "string" },
+          instructions: { type: "string" },
+          items: { type: "array", items: { type: "string" } },
+          columns: { type: "array", items: { type: "string" } },
+          rows: { type: "array", items: { type: "string" } },
+          photos: { type: "array", items: { type: "string" } },
+          words: { type: "number" },
+          timer: { type: "boolean" },
+          waitMinutes: { type: "number" },
+          blank: { type: "number" },
+          feed: { type: "string" },
+          figure: { type: "string", enum: ["", "world"] },
+          lat: { type: "number" },
+          lon: { type: "number" },
+          widthKm: { type: "number" },
+          layers: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "colour"], properties: { name: { type: "string" }, colour: { type: "string" } } } },
+          circlesKm: { type: "array", items: { type: "number" } },
+          pins: { type: "number" },
+        },
+      },
+    },
+  },
+} as const;
+
+/** Pencil colours a layer may ask for by name; anything else falls back to the next unused one. */
+export const PENCILS: Record<string, string> = { black: "#1e1e1e", blue: "#1971c2", brown: "#8a5a2b", green: "#2f9e44", red: "#e03131", purple: "#9c36b5", orange: "#e8590c", grey: "#868e96" };
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v : v == null ? "" : String(v)).replace(/\s+\n/g, "\n").trim().slice(0, max);
+const list = (v: unknown, max: number, each: number) => (Array.isArray(v) ? v : []).slice(0, max).map((x) => str(x, each));
+const num = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+
+function pencil(colour: string, used: Set<string>): string {
+  const c = colour.trim().toLowerCase();
+  let hex = /^#[0-9a-f]{6}$/.test(c) ? c : PENCILS[Object.keys(PENCILS).find((k) => c.includes(k)) || ""];
+  if (!hex || used.has(hex)) hex = Object.values(PENCILS).find((h) => !used.has(h)) || PENCILS.black;
+  used.add(hex);
+  return hex;
+}
+
+/** Make whatever came back from the generator (or from disk) safe to lay out: known kinds only, sane sizes,
+ *  nothing a kind cannot use. Sections that would be empty are dropped. Never throws. */
+export function normaliseSpec(raw: unknown): BoardSpec {
+  const src = raw && typeof raw === "object" && Array.isArray((raw as { sections?: unknown }).sections) ? (raw as { sections: unknown[] }).sections : [];
+  const sections: Section[] = [];
+  for (const r of src.slice(0, 16)) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const kind = KINDS.includes(o.kind as Kind) ? (o.kind as Kind) : null;
+    if (!kind) continue;
+    const used = new Set<string>();
+    const s: Section = {
+      id: `s${sections.length + 1}`,
+      kind,
+      title: str(o.title, 90) || kind[0].toUpperCase() + kind.slice(1),
+      instructions: str(o.instructions, 900),
+      items: list(o.items, 12, 200).filter(Boolean),
+      columns: kind === "table" ? list(o.columns, 7, 60).filter(Boolean) : [],
+      rows: kind === "table" ? list(o.rows, 12, 60) : [],
+      photos: kind === "trials" ? list(o.photos, 3, 40).filter(Boolean) : [],
+      words: kind === "statement" || kind === "writing" ? Math.round(num(o.words, 0, 5000, 0)) : 0,
+      timer: kind === "trials" && o.timer === true,
+      waitMinutes: kind === "trials" ? Math.round(num(o.waitMinutes, 0, 24 * 60, 0)) : 0,
+      blank: kind === "cards" ? Math.round(num(o.blank, 0, 12, 0)) : 0,
+      feed: kind === "table" ? str(o.feed, 90) : "",
+      figure: kind === "figure" && o.figure === "world" ? "world" : "",
+      lat: kind === "map" ? num(o.lat, -85, 85, 0) : 0,
+      lon: kind === "map" ? num(o.lon, -180, 180, 0) : 0,
+      widthKm: kind === "map" ? num(o.widthKm, 0.5, 20000, 200) : 0,
+      layers: kind === "map" ? (Array.isArray(o.layers) ? o.layers : []).slice(0, 8).map((l) => ({ name: str((l as Layer)?.name, 50), colour: pencil(str((l as Layer)?.colour, 20), used) })).filter((l) => l.name) : [],
+      circlesKm: kind === "map" ? (Array.isArray(o.circlesKm) ? o.circlesKm : []).slice(0, 4).map((k) => num(k, 0.05, 5000, 0)).filter(Boolean) : [],
+      pins: kind === "map" ? Math.round(num(o.pins, 0, 12, 0)) : 0,
+    };
+    // each kind needs something to stand on
+    if (kind === "instruction" && !s.instructions) continue;
+    if (kind === "table" && s.columns.length < 2) continue;
+    if (kind === "table" && !s.rows.length) s.rows = ["", "", ""];
+    if ((kind === "checklist" || kind === "trials") && !s.items.length) continue;
+    if (kind === "slots" && !s.items.length) s.items = ["1", "2", "3"];
+    if (kind === "photos" && !s.items.length) s.items = ["Photograph"];
+    if (kind === "excerpt" && !s.items.length) s.items = ["Excerpt"];
+    if (kind === "cards" && !s.items.length && !s.blank) s.blank = 4;
+    if (kind === "figure" && !s.figure && !s.items.length) continue;
+    sections.push(s);
+  }
+  // a table is fed by a section named by its title in the generator's answer: turn that into the section's id
+  for (const s of sections) {
+    if (!s.feed) continue;
+    const want = s.feed.toLowerCase();
+    const from = sections.find((x) => (x.kind === "trials" || x.kind === "map") && (x.id === s.feed || x.title.toLowerCase() === want));
+    s.feed = from ? from.id : "";
+  }
+  return { version: 1, sections };
+}
+
+export function words(text: string): number {
+  return (text.trim().match(/\S+/g) || []).length;
+}
+
+/** 0:47, 6:10, 1:02:05 */
+export function clock(ms: number): string {
+  const t = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/* What a section remembers that is not drawn: kept on its frame, so it travels inside the board file. */
+export type SectionState = {
+  ticks?: boolean[]; // checklist
+  locked?: string; // prediction: when it was locked (ISO)
+  text?: string; // writing
+  timers?: ({ start?: number; ms?: number } | null)[]; // trials: running since `start`, or stopped at `ms`
+  waitFrom?: number; // trials: when the wait began
+  view?: { lon: number; lat: number; z: number }; // map
+  layer?: number; // map: the layer being drawn on (-1 for the base)
+  hidden?: number[]; // map: layers switched off
+  pins?: { lon: number; lat: number; name: string }[]; // map
+};
+export type Tag = { s: string; k?: string; kind?: Kind; state?: SectionState; layer?: number; own?: boolean };

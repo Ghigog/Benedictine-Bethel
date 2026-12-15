@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { VivaHall } from "@/components/VivaHall";
 import { getLesson, readFile } from "@/lib/server/vault";
 import { openVivaFor, publicState } from "@/lib/server/viva";
+import { labEvidence } from "@/lib/server/board";
 import { parseDoc } from "@/lib/server/frontmatter";
 import { renderMarkdown } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
@@ -32,6 +33,7 @@ export default async function VivaPage({ params }: { params: Promise<{ id: strin
       open={open ? (publicState(open) as unknown as VivaView) : null}
       past={past}
       hasKey={claudeReady()}
+      board={lesson.board ? (labEvidence(lesson) ? "work" : "blank") : null}
     />
   );
 }

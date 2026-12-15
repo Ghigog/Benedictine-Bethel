@@ -8,6 +8,8 @@ import { allLessons, Course, fileExists, getCourse, getLesson, listCourses, list
 import { COURSES } from "./paths";
 import { allEvents, record } from "./events";
 import { examinerRecord, recordBlock, recordIsEmpty } from "./memory";
+import { normaliseSpec, SPEC_SCHEMA } from "../board/spec";
+import { writeSpec } from "./board";
 
 const SYSTEM = (phase: Phase) => systemPrompt(phase);
 
@@ -165,7 +167,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   });
   const L = plan.lessons;
   if (!L.length) throw new Error("Claude didn't plan any lessons. Try again.");
-  const steps = 1 + L.length * 2;
+  const steps = 1 + L.length * 3;
   const mapText = L.map((l, i) => `${i + 1}. ${l.title} (${l.hours} h): ${l.focus}`).join("\n");
 
   // lessons are written into a side folder the course map doesn't read, then moved into place
@@ -176,7 +178,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   const written: string[] = [];
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
-    onEvent({ type: "stage", label: `Writing Lesson ${i + 1}: ${l.title}`, step: 1 + i, steps });
+    onEvent({ type: "stage", label: `Writing Lesson ${i + 1}: ${l.title}`, step: 1 + i * 2, steps });
     const md = await streamMarkdown({
       system: SYSTEM("protocolus"),
       effort: "high",
@@ -193,6 +195,22 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\nboard: true\n---\n\n`;
     writeFile(`${staging}/Lesson ${i + 1} - ${title}.md`, fm + body + "\n");
     written.push(`${dir}/Lesson ${i + 1} - ${title}.md`);
+    // the Lab's board: which sections it has. A lesson whose plan fails still has a board, a blank one.
+    onEvent({ type: "stage", label: `Laying out the Lab board for Lesson ${i + 1}`, step: 2 + i * 2, steps });
+    try {
+      const plan = await generateJSON<{ sections: unknown[] }>({
+        system: SYSTEM("protocolus"),
+        effort: "medium",
+        maxTokens: 12000,
+        schema: SPEC_SCHEMA as unknown as Record<string, unknown>,
+        onProgress: () => tick(1),
+        content: [{ type: "text", text: `<lesson>\n${body}\n</lesson>` }, { type: "text", text: `Pass 3. Give the board plan for this lesson's Lab Protocol now.` }],
+      });
+      const spec = normaliseSpec(plan);
+      if (spec.sections.length) writeSpec(`${staging}/Lesson ${i + 1} - ${title}.md`, spec);
+    } catch {
+      /* no plan: the board opens blank, and the lesson is still whole */
+    }
   }
   if (fileExists(dir)) {
     // the module folder already holds other files (a reading list, say): move the lessons in beside them
@@ -204,7 +222,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   const fresh = getCourse(slug)!.modules.find((m) => m.number === moduleNumber)!;
   for (let i = 0; i < fresh.lessons.length; i++) {
     const lesson = fresh.lessons[i];
-    onEvent({ type: "stage", label: `Writing Exercise I for Lesson ${i + 1}`, step: 1 + L.length + i, steps });
+    onEvent({ type: "stage", label: `Writing Exercise I for Lesson ${i + 1}`, step: 1 + L.length * 2 + i, steps });
     await writeExercise(lesson.id, "", (t) => tick(t.length));
   }
   return written;

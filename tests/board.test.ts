@@ -52,3 +52,29 @@ describe("the Lab board", () => {
     expect(Object.keys(zip.files)).toContain("University/03_Courses/Pottery/Module I/Lesson 1 - Clay.excalidraw");
   });
 });
+
+describe("the Lab board at the Viva Voce", () => {
+  it("hands the Examiner the written work, the picture of the board and the photographs on it", async () => {
+    const { labEvidence, writeBoard, writePicture, writeSpec, readSpec } = await import("@/lib/server/board");
+    const lesson = { path: "03_Courses/Pottery/Module I/Lesson 2 - Fire.md" };
+    expect(labEvidence(lesson)).toBeNull();
+    writeSpec(lesson.path, { version: 1, sections: (await import("@/lib/board/spec")).normaliseSpec({ sections: [{ kind: "slots", title: "Three facts", items: ["Fact 1"] }, { kind: "photos", title: "The kiln", items: ["Kiln"] }] }).sections });
+    expect(readSpec(lesson)!.sections).toHaveLength(2);
+    const jpeg = "data:image/jpeg;base64,/9j/AAAA";
+    writeBoard(lesson, JSON.stringify({ type: "excalidraw", version: 2, files: { f1: { mimeType: "image/jpeg", dataURL: jpeg } }, elements: [
+      { id: "s1", type: "frame", x: 0, y: 0, width: 500, height: 500, customData: { bethel: { s: "s1", own: true } } },
+      { id: "s1:slot:0", type: "rectangle", x: 0, y: 0, width: 200, height: 60, frameId: "s1", customData: { bethel: { s: "s1", k: "slot:0", own: true } } },
+      { id: "t", type: "text", x: 0, y: 0, width: 9, height: 9, text: "Cone 6 is 1222 °C", containerId: "s1:slot:0", frameId: "s1" },
+      { id: "s2:photo:0:0", type: "rectangle", x: 0, y: 600, width: 200, height: 100, frameId: "s2", customData: { bethel: { s: "s2", k: "photo:0:0", own: true } } },
+      { id: "i", type: "image", x: 10, y: 610, width: 50, height: 50, frameId: "s2", fileId: "f1" },
+      { id: "o", type: "text", x: 900, y: 900, width: 9, height: 9, text: "a note in the margin" },
+    ] }));
+    expect(() => writePicture(lesson, Buffer.from("not a png"))).toThrow(/not a PNG/);
+    writePicture(lesson, Buffer.concat([Buffer.from([0x89]), Buffer.from("PNG\r\n\x1a\n"), Buffer.alloc(8)]));
+    const ev = labEvidence(lesson)!;
+    expect(ev.text).toContain("Fact 1: Cone 6 is 1222 °C");
+    expect(ev.text).toContain("Kiln: photograph attached");
+    expect(ev.text).toContain("a note in the margin");
+    expect(ev.images.map((i) => [i.name, i.type])).toEqual([["The whole board", "image/png"], ['Photograph in "The kiln"', "image/jpeg"]]);
+  });
+});

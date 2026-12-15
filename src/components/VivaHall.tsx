@@ -39,7 +39,7 @@ const SEAL_NAMES: Record<string, string> = Object.fromEntries(SEALS.map((s) => [
 
 const md = (s: string) => renderMarkdown(s || "");
 
-export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, capstone = null }: { lesson: LessonInfo; stage: string; open: VivaView | null; past: string | null; hasKey: boolean; restNote?: string | null; capstone?: { brief: string; back: string } | null }) {
+export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, capstone = null, board = null }: { lesson: LessonInfo; stage: string; open: VivaView | null; past: string | null; hasKey: boolean; board?: "work" | "blank" | null; restNote?: string | null; capstone?: { brief: string; back: string } | null }) {
   const router = useRouter();
   const [viva, setViva] = useState<VivaView | null>(open);
   const [mode, setMode] = useState<"intro" | "past">(past && !open ? "past" : "intro");
@@ -213,8 +213,14 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
             <ClaudeGate why="The Examiner is Claude in character. Connect it here to sit the Viva Voce." />
           ) : (
             <>
+              {board && (
+                <div className="note">
+                  {board === "work" ? <><b>Your Lab board goes to the Examiner as it stands:</b> what you wrote, timed, pinned and drew on it, with a picture of the board.</> : <><b>Your Lab board is empty.</b> The Examiner will see that.</>}{" "}
+                  <a href={`/board/${lesson.id}`}>Open the board</a>
+                </div>
+              )}
               <div className="field">
-                <span className="lbl">Your evidence of work: what you did, what you found, what went wrong.</span>
+                <span className="lbl">Your evidence of work: what you did, what you found, what went wrong.{board === "work" ? " You need not repeat what is on the board." : ""}</span>
                 <Writer
                   label="Your evidence of work"
                   value={evidence}
@@ -229,7 +235,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
                 <input type="file" multiple accept="image/*,application/pdf,.md,.txt" hidden onChange={(e) => setFiles([...(e.target.files || [])])} />
                 {files.length ? files.map((f) => f.name).join(", ") : "Attach photos, a PDF or notes (optional)"}
               </label>
-              <button className="btn" disabled={busy || (!evidence.trim() && !files.length)} onClick={begin}>
+              <button className="btn" disabled={busy || (!evidence.trim() && !files.length && board !== "work")} onClick={begin}>
                 {busy ? "The Examiner is reading…" : "Begin the Viva Voce"}
               </button>
               {busy && <p className="lbl" style={{ textAlign: "center" }}>He reads everything first. This takes about a minute.</p>}

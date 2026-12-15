@@ -25,6 +25,8 @@ function asText(content: Content): string {
         const src = b.source as { type: string; data?: string };
         return src.type === "text" ? `<document title="${b.title || ""}">\n${src.data}\n</document>` : `(The book "${b.title || "untitled"}" is a PDF and can't be attached here.)`;
       }
+      // Claude Code mode takes text only: say a picture was here, so nothing refers to one that is not there
+      if (b.type === "image") return "(A picture belongs here, but pictures cannot be passed on in this mode. Go by the written record.)";
       return "";
     })
     .filter(Boolean)

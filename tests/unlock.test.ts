@@ -18,7 +18,8 @@ let input = ""; process.stdin.on("data", (d) => (input += d)); process.stdin.on(
   fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ sys: sys.slice(0, 80), input: input.slice(-200) }) + "\\n");
   const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
   let text, structured;
-  if (a.includes("--json-schema")) { structured = { lessons: [ { title: "Hear the Fifth", hours: 2, tags: ["ear"], focus: "f" }, { title: "Map the Circle", hours: 3, tags: ["keys"], focus: "g" } ] }; text = JSON.stringify(structured); }
+  if (a.includes("--json-schema") && /Pass 3/.test(input)) { structured = { sections: [ { kind: "slots", title: "Three facts", instructions: "Record three facts.", items: ["Fact 1", "Fact 2", "Fact 3"], columns: [], rows: [], photos: [], words: 0, timer: false, waitMinutes: 0, blank: 0, feed: "", figure: "", lat: 0, lon: 0, widthKm: 0, layers: [], circlesKm: [], pins: 0 }, { kind: "nonsense", title: "x" } ] }; text = JSON.stringify(structured); }
+  else if (a.includes("--json-schema")) { structured = { lessons: [ { title: "Hear the Fifth", hours: 2, tags: ["ear"], focus: "f" }, { title: "Map the Circle", hours: 3, tags: ["keys"], focus: "g" } ] }; text = JSON.stringify(structured); }
   else if (/Exercise I for this lesson/.test(input)) text = "# Exercise I - Drill\\n\\n## Briefing\\n\\n> [!question] Why?\\n> Think.";
   else text = "## Scholar's Library\\n\\n- **Book** by Someone\\n\\n---\\n\\n# Lesson\\n\\n### 1. The Theoretical Anchor\\n$3:2$";
   out({ type: "result", subtype: "success", is_error: false, result: text, ...(structured ? { structured_output: structured } : {}) });
@@ -41,15 +42,19 @@ describe("unlocking a module", () => {
     const stages: string[] = [];
     const files = await unlockModule("weaving", 1, (e) => e.type === "stage" && stages.push(e.label));
     expect(files).toHaveLength(2);
-    expect(stages).toEqual(["Laying out the lessons", "Writing Lesson 1: Hear the Fifth", "Writing Lesson 2: Map the Circle", "Writing Exercise I for Lesson 1", "Writing Exercise I for Lesson 2"]);
+    expect(stages).toEqual(["Laying out the lessons", "Writing Lesson 1: Hear the Fifth", "Laying out the Lab board for Lesson 1", "Writing Lesson 2: Map the Circle", "Laying out the Lab board for Lesson 2", "Writing Exercise I for Lesson 1", "Writing Exercise I for Lesson 2"]);
     const lessons = getCourse("weaving")!.modules[0].lessons;
     expect(lessons.map((l) => l.exerciseCount)).toEqual([1, 1]);
     // a newly written lesson has its Lab board
     expect(lessons.map((l) => l.board)).toEqual([true, true]);
     const calls = fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(7);
     expect(calls[0].sys).toContain("Lead Laboratory Instructor");
-    expect(calls[3].sys).toContain("Senior Research Fellow");
+    expect(calls[5].sys).toContain("Senior Research Fellow");
+    // each lesson's board plan is kept beside it, cleaned of anything Bethel cannot lay out
+    const { readSpec } = await import("@/lib/server/board");
+    const spec = readSpec(lessons[0])!;
+    expect(spec.sections.map((x) => [x.id, x.kind, x.items.length])).toEqual([["s1", "slots", 3]]);
   });
 
   it("keeps a half-written module out of the course map until every lesson is written", async () => {

@@ -1,0 +1,266 @@
+{
+ "sections": [
+  {
+   "items": [],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "instruction",
+   "title": "Before you begin",
+   "instructions": "This Lab is a layered map of your own Bronze Age city and the dossier you draw from it. Work through the sections in order."
+  },
+  {
+   "items": [
+    "Jacobsen & Adams",
+    "Butzer"
+   ],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "excerpt",
+   "title": "Phase A · Read and mark",
+   "instructions": "Paste the excerpts here and highlight every mention of flood timing, salt and missing materials."
+  },
+  {
+   "items": [
+    "Fact 1",
+    "Fact 2",
+    "Fact 3"
+   ],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "slots",
+   "title": "Three facts on salinisation",
+   "instructions": "Read Jacobsen & Adams (8 pages). Extract three numbers or facts on salinisation and record them."
+  },
+  {
+   "items": [],
+   "columns": [
+    "Nile",
+    "Tigris–Euphrates"
+   ],
+   "rows": [
+    "Flood timing",
+    "Flood regularity (CV)",
+    "Salt",
+    "Stone and timber",
+    "Natural defences"
+   ],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "table",
+   "title": "Nile vs. Tigris–Euphrates",
+   "instructions": "Fill this in from your reading without looking at the lesson's table. Then check it: every mismatch is a misunderstanding to fix before you move on."
+  },
+  {
+   "items": [],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 31.32,
+   "lon": 45.64,
+   "widthKm": 6000,
+   "layers": [
+    {
+     "name": "Water regime",
+     "colour": "blue"
+    },
+    {
+     "name": "Soils",
+     "colour": "brown"
+    },
+    {
+     "name": "Missing resources",
+     "colour": "red"
+    },
+    {
+     "name": "Neighbours",
+     "colour": "black"
+    },
+    {
+     "name": "Standing water",
+     "colour": "purple"
+    }
+   ],
+   "circlesKm": [
+    5,
+    10
+   ],
+   "pins": 1,
+   "kind": "map",
+   "title": "The Layered Map",
+   "instructions": "Choose a real site on a real river in the Bronze Age window and pin it. Draw the 5 km and 10 km circles, then work through the layers: water, soils, missing resources, neighbours, standing water."
+  },
+  {
+   "items": [],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 100,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "statement",
+   "title": "Founding Statement",
+   "instructions": "Location, coordinates, date of founding, and one sentence explaining why your founders chose this spot despite its dangers."
+  },
+  {
+   "items": [],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 80,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "statement",
+   "title": "Blind Spot Review",
+   "instructions": "Which disease threat does my Purple Layer predict, and why does it NOT depend on how many people live here? Three sentences or fewer."
+  },
+  {
+   "items": [
+    "Binding constraint"
+   ],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "slots",
+   "title": "The binding constraint",
+   "instructions": "Stack all five layers. Name the single shortage that limits the city even if everything else is abundant, in one sentence that cites a specific layer."
+  },
+  {
+   "items": [],
+   "columns": [
+    "Scarcity",
+    "Who competes for it",
+    "What goes wrong without a rule"
+   ],
+   "rows": [
+    "1",
+    "2",
+    "3"
+   ],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "table",
+   "title": "Top 3 Scarcities",
+   "instructions": "For each: the scarcity, who competes for it, and what goes wrong without a rule."
+  },
+  {
+   "items": [
+    "One sentence"
+   ],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "slots",
+   "title": "The Comparison Question",
+   "instructions": "Why did the Nile tend to produce one divine king while the Euphrates produced many quarrelling cities? Exactly one sentence, using CV, timing or the desert wall."
+  }
+ ]
+}

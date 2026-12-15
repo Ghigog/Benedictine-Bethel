@@ -12,6 +12,7 @@ import { safeName } from "./sources";
 import { CAPSTONE_NOTE, Course, getCourse, getLesson, Lesson, Module, readFile, updateLessonField, Verdict, writeFile } from "./vault";
 import { capstoneHours, capstoneId, modulesComplete } from "./plan";
 import { CLOSING_QUESTION, lessonReflections } from "./reflections";
+import { labEvidence, type LabEvidence } from "./board";
 import { readingBlock } from "./reading";
 import { exampleLesson } from "./generate";
 import { systemPrompt } from "./prompts";
@@ -188,6 +189,7 @@ export async function startViva(lessonId: string, evidence: string, attachments:
   const memory = examinerRecord(course, allEvents(), cap ? 12 : undefined);
   let subject: string;
   let begin: string;
+  let lab: LabEvidence | null = null;
   let hours: number;
   if (cap) {
     hours = capstoneHours(course);
@@ -208,6 +210,10 @@ export async function startViva(lessonId: string, evidence: string, attachments:
     const said = lessonReflections(lesson);
     if (said.length)
       subject += `\n<student_reflections question="${CLOSING_QUESTION}" note="Written by the student after study sessions on this lesson. Part of the evidence of work: weigh the work against what they say they learned and where they say they fell short.">\n${said.map((r) => `- ${r.date}, ${r.after === "read" ? "after reading" : "after the exercise"}: ${r.text}`).join("\n")}\n</student_reflections>`;
+    // the Lab board: what the student wrote, timed, pinned and drew there is the heart of the evidence
+    lab = lesson.board ? labEvidence(lesson) : null;
+    if (lab?.text)
+      subject += `\n<lab_board note="The student did this lesson's Lab on a whiteboard inside the app. This is everything they put on it, section by section, read off the board by the app: their own words exactly, stopwatch times as recorded, pins with coordinates. A picture of the whole board and any photographs they added follow. Judge the Lab from this; an empty section is work not done.">\n${lab.text}\n</lab_board>`;
     begin =
       "Begin the Viva Voce: write the critique, the three stress-test questions, the Socratic probe and the blind spot." +
       (last && module.challenge
@@ -228,8 +234,9 @@ export async function startViva(lessonId: string, evidence: string, attachments:
     ...(ex?.viva ? [{ type: "text" as const, text: `<example_viva note="a finished Viva Voce from another lesson; match its rigour, not its content">\n${ex.viva}\n</example_viva>` }] : []),
     { type: "text", text: subject },
     ...(memory.open.length || memory.timing.length ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
+    ...(lab?.images || []).flatMap((im) => [{ type: "text" as const, text: `${im.name}:` }, { type: "image" as const, source: { type: "base64" as const, media_type: im.type, data: im.data } }]),
     ...attachmentBlocks(attachments),
-    { type: "text", text: `<evidence_of_work>\n${evidence || "(The student attached files instead of writing a summary.)"}\n</evidence_of_work>\n\n${begin}` },
+    { type: "text", text: `<evidence_of_work>\n${evidence || (lab ? "(The student wrote no summary; their work is on the Lab board above.)" : "(The student attached files instead of writing a summary.)")}\n</evidence_of_work>\n\n${begin}` },
   ];
   const r = await generateJSON<{ opening: string; precision: string; deviation: string; questions: { title: string; text: string }[]; probe: string; blindSpotTitle: string; blindSpot: string }>({
     system: system(),

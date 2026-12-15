@@ -1,0 +1,243 @@
+"use client";
+/* Changes Bethel makes to the whiteboard on the student's behalf: ticking a list, writing a stopwatch time
+   into a table, placing a photograph, moving the marks on a map when the map moves. Everything is written
+   into ordinary Excalidraw elements, so the board file stays whole and opens anywhere. */
+import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { Section, SectionState, Tag } from "@/lib/board/spec";
+import { between, project, type Box, type View } from "@/lib/board/geo";
+import { FONT_HAND, FONT_PLAIN, type Measure } from "@/lib/board/layout";
+
+export type Api = ExcalidrawImperativeAPI;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type El = any; // Excalidraw's element union is wide; Bethel only touches a few well-known fields
+type Skeletons = Parameters<typeof convertToExcalidrawElements>[0];
+
+export const tagOf = (e: El): (Tag & { name?: string }) | undefined => e?.customData?.bethel;
+export const live = (api: Api): El[] => api.getSceneElements() as El[];
+const all = (api: Api): El[] => api.getSceneElementsIncludingDeleted() as El[];
+export const byId = (api: Api, id: string): El | undefined => live(api).find((e) => e.id === id);
+export const make = (sk: Record<string, unknown>[]): El[] => convertToExcalidrawElements(sk as unknown as Skeletons, { regenerateIds: false }) as El[];
+
+/** Replace, add or remove elements in one step. `change` returns a new element, null to delete, or undefined to leave alone. */
+export function edit(api: Api, change: (e: El) => El | null | undefined, add: El[] = [], undoable = true) {
+  let touched = add.length > 0;
+  const next = all(api).map((e) => {
+    if (e.isDeleted) return e;
+    const r = change(e);
+    if (r === undefined) return e;
+    touched = true;
+    return r === null ? newElementWith(e, { isDeleted: true }) : r;
+  });
+  if (!touched) return;
+  api.updateScene({ elements: [...next, ...add], captureUpdate: undoable ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER });
+}
+
+export function getState(api: Api, sid: string): SectionState {
+  return tagOf(byId(api, sid))?.state || {};
+}
+
+export function setState(api: Api, sid: string, patch: Partial<SectionState>, undoable = true) {
+  edit(api, (e) => (e.id === sid && e.type === "frame" ? newElementWith(e, { customData: { ...e.customData, bethel: { ...tagOf(e), state: { ...tagOf(e)?.state, ...patch } } } }) : undefined), [], undoable);
+}
+
+/* ---------- text ---------- */
+
+const FAMILY: Record<number, string> = { [FONT_HAND]: "Excalifont, Xiaolai, Segoe UI Emoji", [FONT_PLAIN]: "Nunito, Segoe UI Emoji" };
+let ctx: CanvasRenderingContext2D | null = null;
+function widthOf(text: string, size: number, family: number): number {
+  ctx ||= document.createElement("canvas").getContext("2d");
+  ctx!.font = `${size}px ${FAMILY[family] || "sans-serif"}`;
+  return ctx!.measureText(text).width;
+}
+
+export function wrap(text: string, size: number, family: number, width: number): string {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const word of para.split(/(\s+)/)) {
+      if (line && widthOf(line + word, size, family) > width && word.trim()) {
+        out.push(line.trimEnd());
+        line = word;
+      } else line += word;
+    }
+    out.push(line.trimEnd());
+  }
+  return out.join("\n");
+}
+
+export const measure: Measure = (text, size, width) => Math.ceil(wrap(text, size, FONT_PLAIN, width).split("\n").length * size * 1.25);
+
+/** The same text element saying something else, wrapped to a width if one is given. */
+export function retext(e: El, text: string, width?: number): El {
+  const shown = width ? wrap(text, e.fontSize, e.fontFamily, width) : text;
+  const lines = shown.split("\n");
+  return newElementWith(e, { text: shown, originalText: text, autoResize: !width, width: width ?? Math.max(...lines.map((l) => widthOf(l, e.fontSize, e.fontFamily))), height: Math.ceil(lines.length * e.fontSize * (e.lineHeight || 1.25)) });
+}
+
+export function setText(api: Api, id: string, text: string, width?: number, undoable = true) {
+  edit(api, (e) => (e.id === id && e.type === "text" ? retext(e, text, width) : undefined), [], undoable);
+}
+
+/** Write into one of the dashed boxes (a table cell, a slot), as if the student had typed it there. */
+export function setBoxText(api: Api, boxId: string, text: string) {
+  const box = byId(api, boxId);
+  if (!box) return;
+  const bound = live(api).find((e) => e.type === "text" && e.containerId === boxId);
+  if (bound) return edit(api, (e) => (e.id === bound.id ? (text ? newElementWith(retext(e, text, box.width - 10), { x: box.x + 5, y: box.y + 5 }) : null) : e.id === boxId && !text ? newElementWith(e, { boundElements: [] }) : undefined));
+  if (!text) return;
+  const id = `${boxId}:t${Date.now().toString(36)}`;
+  const [t] = make([{ type: "text", id, x: box.x + 5, y: box.y + 5, text, fontSize: 16, fontFamily: FONT_HAND }]);
+  const placed = newElementWith(retext(t, text, box.width - 10), { containerId: boxId, frameId: box.frameId, textAlign: "left", verticalAlign: "top" });
+  edit(api, (e) => (e.id === boxId ? newElementWith(e, { boundElements: [...(e.boundElements || []), { type: "text", id }] }) : undefined), [placed]);
+}
+
+/** A section grew (a page of writing got longer): push everything beneath it in its column down by the same amount. */
+export function growSection(api: Api, sid: string, dy: number) {
+  if (!dy) return;
+  const frame = byId(api, sid);
+  if (!frame) return;
+  const below = new Set(live(api).filter((e) => e.type === "frame" && e.id !== sid && Math.abs(e.x - frame.x) < 5 && e.y > frame.y).map((e) => e.id));
+  edit(api, (e) => (e.id === sid ? newElementWith(e, { height: e.height + dy }) : below.has(e.id) || below.has(e.frameId) ? newElementWith(e, { y: e.y + dy }) : undefined));
+}
+
+/* ---------- photographs ---------- */
+
+/** Shrink a photograph so the board file stays a sensible size. Returns a JPEG data URL and its dimensions. */
+export async function shrink(file: Blob, max = 1400): Promise<{ dataURL: string; width: number; height: number }> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return { dataURL: c.toDataURL("image/jpeg", 0.82), width: c.width, height: c.height };
+}
+
+/** Put a photograph in a slot, replacing the one that was there. */
+export async function addPhoto(api: Api, sid: string, key: string, file: Blob) {
+  const box = byId(api, `${sid}:${key}`);
+  if (!box) return;
+  const img = await shrink(file);
+  const fileId = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  api.addFiles([{ id: fileId, dataURL: img.dataURL, mimeType: "image/jpeg", created: Date.now() } as unknown as Parameters<Api["addFiles"]>[0][number]]);
+  const k = Math.min((box.width - 8) / img.width, (box.height - 8) / img.height);
+  const w = img.width * k;
+  const h = img.height * k;
+  const shot = `${key}:shot`;
+  const [el] = make([{ type: "image", id: `${sid}:${shot}:${fileId}`, fileId, x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, width: w, height: h }]);
+  edit(api, (e) => (tagOf(e)?.s === sid && tagOf(e)?.k === shot ? null : undefined), [newElementWith(el, { frameId: sid, status: "saved", customData: { bethel: { s: sid, k: shot } } })]);
+}
+
+/* ---------- the map ---------- */
+
+export const mapArea = (api: Api, sid: string): Box | null => {
+  const a = byId(api, `${sid}:area`);
+  return a ? { x: a.x, y: a.y, width: a.width, height: a.height } : null;
+};
+
+/** The student's marks on a map section (not Bethel's furniture, not the pins, which are placed from their coordinates). */
+const isMark = (e: El, sid: string) => e.frameId === sid && !tagOf(e)?.own;
+
+function moved(e: El, t: { k: number; tx: number; ty: number }): El {
+  if (e.type === "text") {
+    // a label keeps its size and follows the spot it names
+    const cx = (e.x + e.width / 2) * t.k + t.tx;
+    const cy = (e.y + e.height / 2) * t.k + t.ty;
+    return newElementWith(e, { x: cx - e.width / 2, y: cy - e.height / 2 });
+  }
+  const next: Record<string, unknown> = { x: e.x * t.k + t.tx, y: e.y * t.k + t.ty, width: e.width * t.k, height: e.height * t.k };
+  if (Array.isArray(e.points)) next.points = e.points.map((p: number[]) => [p[0] * t.k, p[1] * t.k]);
+  return newElementWith(e, next);
+}
+
+function pinPlace(view: View, area: Box, p: { lon: number; lat: number }) {
+  const at = project(view, area, p.lon, p.lat);
+  return { x: at.x - 13, y: at.y - 13 };
+}
+
+/** Show the map at a new view. `from` and `marks` are the view and the marks as they were when the gesture began,
+ *  so a long drag never accumulates rounding. Pins are placed afresh from their coordinates. */
+export function showView(api: Api, sid: string, from: View, marks: Map<string, El>, to: View, commit: boolean) {
+  const area = mapArea(api, sid);
+  if (!area) return;
+  const t = between(from, to, area);
+  const pins = getState(api, sid).pins || [];
+  edit(
+    api,
+    (e) => {
+      if (e.id === sid && e.type === "frame") return newElementWith(e, { customData: { ...e.customData, bethel: { ...tagOf(e), state: { ...tagOf(e)?.state, view: to } } } });
+      const k = tagOf(e)?.k;
+      if (tagOf(e)?.s === sid && k?.startsWith("pin:")) {
+        const p = pins[Number(k.split(":")[1])];
+        if (!p) return undefined;
+        const at = pinPlace(to, area, p);
+        // the number inside the pin is bound to it and follows
+        return newElementWith(e, k.endsWith(":n") ? { x: at.x + 13 - e.width / 2, y: at.y + 13 - e.height / 2 } : at);
+      }
+      const start = marks.get(e.id);
+      return start ? moved(newElementWith(e, { x: start.x, y: start.y, width: start.width, height: start.height, ...(start.points ? { points: start.points } : {}) }), t) : undefined;
+    },
+    [],
+    commit,
+  );
+}
+
+export function marksOf(api: Api, sid: string): Map<string, El> {
+  return new Map(live(api).filter((e) => isMark(e, sid)).map((e) => [e.id, e]));
+}
+
+export function addPin(api: Api, s: Section, lon: number, lat: number, name = "") {
+  const st = getState(api, s.id);
+  const area = mapArea(api, s.id);
+  if (!area || !st.view) return;
+  const pins = [...(st.pins || []), { lon, lat, name }];
+  const i = pins.length - 1;
+  const at = pinPlace(st.view, area, { lon, lat });
+  const made = make([{ type: "ellipse", id: `${s.id}:pin:${i}`, x: at.x, y: at.y, width: 26, height: 26, backgroundColor: "#e0a526", strokeColor: "#7a5708", fillStyle: "solid", strokeWidth: 2, roughness: 0, label: { text: String(i + 1), fontSize: 14, fontFamily: FONT_PLAIN, strokeColor: "#3a4047" } }]);
+  const els = made.map((e) => newElementWith(e, { locked: true, frameId: s.id, customData: { bethel: { s: s.id, k: e.type === "text" ? `pin:${i}:n` : `pin:${i}`, own: true } } }));
+  edit(api, () => undefined, els);
+  setState(api, s.id, { pins });
+}
+
+export function removeLastPin(api: Api, sid: string) {
+  const pins = [...(getState(api, sid).pins || [])];
+  if (!pins.length) return;
+  const i = pins.length - 1;
+  pins.pop();
+  edit(api, (e) => (tagOf(e)?.s === sid && (tagOf(e)?.k === `pin:${i}` || tagOf(e)?.k === `pin:${i}:n`) ? null : undefined));
+  setState(api, sid, { pins });
+}
+
+/** True while the student is in the middle of a stroke, a drag or a word: not the moment to touch the scene. */
+export function midGesture(api: Api): boolean {
+  const a = api.getAppState() as unknown as Record<string, unknown>;
+  return !!(a.newElement || a.multiElement || a.resizingElement || a.editingTextElement || a.selectedElementsAreBeingDragged || a.selectionElement || a.isRotating);
+}
+
+/** Marks the student makes on a map belong to the layer that was lit when they made them. */
+export function tagNewMarks(api: Api, maps: Section[]) {
+  if (midGesture(api)) return;
+  const fresh = live(api).filter((e) => e.frameId && !tagOf(e) && maps.some((m) => m.id === e.frameId));
+  if (!fresh.length) return;
+  const ids = new Set(fresh.map((e) => e.id));
+  edit(api, (e) => (ids.has(e.id) ? newElementWith(e, { customData: { ...e.customData, bethel: { s: e.frameId, layer: getState(api, e.frameId).layer ?? -1 } } }) : undefined), [], false);
+}
+
+/** Words typed into one of Bethel's boxes start at its top left, like writing on a form, not centred like a label. */
+export function settleTyped(api: Api) {
+  const boxes = new Map<string, El>(live(api).filter((e) => /^(slot|cell|note):/.test(tagOf(e)?.k || "")).map((e) => [e.id, e]));
+  if (midGesture(api)) return;
+  const typed = live(api).filter((e) => e.type === "text" && boxes.has(e.containerId) && !tagOf(e));
+  if (!typed.length) return;
+  const ids = new Set(typed.map((e) => e.id));
+  edit(api, (e) => (ids.has(e.id) ? newElementWith(e, { textAlign: "left", verticalAlign: "top", customData: { ...e.customData, bethel: { s: tagOf(boxes.get(e.containerId))!.s } } }) : undefined), [], false);
+}
+
+export function setLayerHidden(api: Api, sid: string, layer: number, hide: boolean) {
+  const hidden = new Set(getState(api, sid).hidden || []);
+  if (hide) hidden.add(layer);
+  else hidden.delete(layer);
+  edit(api, (e) => (e.frameId === sid && tagOf(e)?.layer === layer && !tagOf(e)?.own ? newElementWith(e, { opacity: hide ? 0 : 100, locked: hide }) : undefined), [], false);
+  setState(api, sid, { hidden: [...hidden] }, false);
+}

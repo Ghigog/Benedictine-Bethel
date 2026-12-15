@@ -1,27 +1,61 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Excalidraw, exportToBlob, exportToSvg, getSceneVersion, serializeAsJSON } from "@excalidraw/excalidraw";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CaptureUpdateAction, Excalidraw, exportToBlob, exportToCanvas, exportToSvg, getCommonBounds, getSceneVersion, newElementWith, serializeAsJSON } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { BoardProps } from "./Board";
+import type { BoardSpec, Section } from "@/lib/board/spec";
+import { layout } from "@/lib/board/layout";
+import { Guide, type MapActions, type MapMode } from "./board/Guide";
+import { MAP_CREDIT, mapPicture, MapWindow, Z_MAX, Z_MIN } from "./board/MapWindow";
+import { type Api, type El, getState, live, make, mapArea, marksOf, measure, retext, settleTyped, showView, tagNewMarks, tagOf } from "./board/scene";
 
-type Api = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>["excalidrawAPI"]>>[0];
 type Initial = NonNullable<React.ComponentProps<typeof Excalidraw>["initialData"]>;
 type Saved = "saved" | "unsaved" | "saving" | "failed";
 
 const SAVE_AFTER_MS = 1500;
+const PICTURE_EVERY_MS = 45000;
+
+/** Lay a new board out from its plan: Bethel's furniture, ready for the student. */
+function furnish(spec: BoardSpec): El[] {
+  const sk = layout(spec, (t, size, w) => Math.ceil(measure(t, size, w) * 1.08));
+  const plan = new Map(sk.map((e) => [e.id, e]));
+  const frameOf = new Map<string, string>();
+  for (const e of sk) if (e.type === "frame") for (const c of e.children as string[]) frameOf.set(c, e.id);
+  return make(sk).map((e) => {
+    const p = plan.get(e.id) || (e.containerId ? plan.get(e.containerId) : undefined);
+    if (!p) return e;
+    const own = e.id === p.id;
+    let next = e;
+    // Excalidraw sizes a frame around its children and leaves loose text unwrapped: put both as planned
+    if (own && e.type === "frame") next = newElementWith(e, { x: p.x as number, y: p.y as number, width: p.width as number, height: p.height as number });
+    if (own && e.type === "text" && typeof p.width === "number") next = retext(e, p.text as string, p.width);
+    const frameId = frameOf.get(p.id) ?? null;
+    return newElementWith(next, { locked: !!p.locked, frameId: e.type === "frame" ? null : frameId, customData: own ? (p.customData as Record<string, unknown>) : { bethel: { s: (p.customData as { bethel: { s: string } }).bethel.s, own: !!p.locked } } });
+  });
+}
 
 export default function BoardCanvas({ lessonId, title, kicker, fileName }: BoardProps) {
   const url = `/api/board/${lessonId}`;
   const [initial, setInitial] = useState<Initial | null>(null);
+  const [spec, setSpec] = useState<BoardSpec | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved>("saved");
   const [saveErr, setSaveErr] = useState<string | null>(null);
-  const api = useRef<Api | null>(null);
+  const [api, setApi] = useState<Api | null>(null);
+  const [rev, setRev] = useState(0);
+  const [mapMode, setMapMode] = useState<MapMode>(null);
+  const [guide, setGuide] = useState(true);
+  const host = useRef<HTMLDivElement>(null);
   // what the server holds, as a fingerprint of the scene; a change that leaves it alone is not saved again
   const kept = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = useRef(false);
+  const pictured = useRef(0);
+  const fresh = useRef(false);
+  const seenRef = useRef("");
+  const maps = useMemo(() => (spec?.sections || []).filter((s) => s.kind === "map"), [spec]);
 
   useEffect(() => {
     // Excalidraw fetches its fonts from here: Bethel's own copy (see scripts/copy-excalidraw-fonts.mjs)
@@ -30,14 +64,21 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
     fetch(url, { cache: "no-store" })
       .then(async (r) => {
         if (!r.ok) throw new Error(`The board could not be opened (${r.status}).`);
-        return r.json();
+        return r.json() as Promise<{ spec: BoardSpec | null; scene: { elements?: El[]; appState?: Record<string, unknown>; files?: Record<string, unknown> } | null }>;
       })
-      .then((scene) => {
+      .then(({ spec, scene }) => {
         if (gone) return;
+        setSpec(spec);
+        // a board opened for the first time is laid out from the lesson's plan
+        fresh.current = !scene && !!spec;
+        // (the furniture is laid once Excalidraw has loaded its fonts, so the text is measured true: see below)
+        const elements = scene?.elements || [];
         // the saved view is restored, but never a half-finished gesture or someone's open menu
-        const { viewBackgroundColor, gridSize, gridStep, gridModeEnabled, scrollX, scrollY, zoom } = scene.appState || {};
+        const { viewBackgroundColor, gridSize, gridStep, gridModeEnabled, scrollX, scrollY, zoom } = scene?.appState || {};
         const appState = Object.fromEntries(Object.entries({ viewBackgroundColor, gridSize, gridStep, gridModeEnabled, scrollX, scrollY, zoom }).filter(([, v]) => v !== undefined));
-        setInitial({ elements: scene.elements || [], appState, files: scene.files || {}, scrollToContent: scrollX === undefined });
+        // a live map shows through the board, so a board with a map has no paper colour of its own
+        if (spec?.sections.some((s) => s.kind === "map")) appState.viewBackgroundColor = "transparent";
+        setInitial({ elements, appState, files: (scene?.files || {}) as Initial extends { files?: infer F } ? F : never, scrollToContent: scrollX === undefined } as Initial);
       })
       .catch((e) => !gone && setLoadErr((e as Error).message));
     return () => {
@@ -45,29 +86,108 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
     };
   }, [url]);
 
+  useEffect(() => {
+    if (!api || !spec || !fresh.current) return;
+    let gone = false;
+    void (async () => {
+      // wait for the two fonts the furniture is written in, but not for ever
+      for (let i = 0; i < 40 && !gone; i++) {
+        await Promise.all([document.fonts.load("16px Nunito", "Lab"), document.fonts.load("16px Excalifont", "Lab")]).catch(() => {});
+        if (document.fonts.check("16px Nunito") && document.fonts.check("16px Excalifont")) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (gone) return;
+      api.updateScene({ elements: furnish(spec), captureUpdate: CaptureUpdateAction.NEVER });
+      api.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.95 });
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [api, spec]);
+
   const print = useCallback(() => {
-    const a = api.current;
-    if (!a) return null;
-    const s = a.getAppState();
-    return `${getSceneVersion(a.getSceneElementsIncludingDeleted())}:${Object.keys(a.getFiles()).length}:${s.viewBackgroundColor}`;
-  }, []);
+    if (!api) return null;
+    const s = api.getAppState();
+    return `${getSceneVersion(api.getSceneElementsIncludingDeleted())}:${Object.keys(api.getFiles()).length}:${s.viewBackgroundColor}`;
+  }, [api]);
+
+  /** The board as one picture, with the live maps underneath their windows. */
+  const compose = useCallback(
+    async (scale: number, only?: (e: El) => boolean): Promise<HTMLCanvasElement | null> => {
+      if (!api) return null;
+      const elements = live(api).filter((e) => e.opacity !== 0 && (!only || only(e)));
+      if (!elements.length) return null;
+      const pad = 24;
+      const [minX, minY, maxX, maxY] = getCommonBounds(elements);
+      // keep the picture inside what a browser canvas (and the Examiner) will take
+      const k = Math.min(scale, 6000 / Math.max(maxX - minX, maxY - minY));
+      const ink = await exportToCanvas({ elements, appState: { ...api.getAppState(), exportBackground: false, exportWithDarkMode: false, viewBackgroundColor: "transparent" }, files: api.getFiles(), exportPadding: pad, getDimensions: (w: number, h: number) => ({ width: w * k, height: h * k, scale: k }) });
+      // Excalidraw leaves room above for the frames' names: find out how much, so the maps land in their windows
+      const extraX = ink.width / k - (maxX - minX) - 2 * pad;
+      const extraY = ink.height / k - (maxY - minY) - 2 * pad;
+      const out = document.createElement("canvas");
+      out.width = ink.width;
+      out.height = ink.height;
+      const g = out.getContext("2d")!;
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, out.width, out.height);
+      for (const s of only ? [] : maps) {
+        const area = mapArea(api, s.id);
+        const view = getState(api, s.id).view;
+        if (!area || !view) continue;
+        const pic = await mapPicture(view, area.width, area.height, false, k);
+        const x = (area.x - minX + pad + extraX / 2) * k;
+        const y = (area.y - minY + pad + extraY) * k;
+        if (pic) {
+          g.drawImage(pic, x, y, area.width * k, area.height * k);
+          g.font = `${11 * k}px sans-serif`;
+          g.fillStyle = "rgba(255,255,255,.8)";
+          const w = g.measureText(MAP_CREDIT).width + 10 * k;
+          g.fillRect(x + area.width * k - w, y + area.height * k - 18 * k, w, 18 * k);
+          g.fillStyle = "#555";
+          g.fillText(MAP_CREDIT, x + area.width * k - w + 5 * k, y + area.height * k - 5 * k);
+        }
+      }
+      g.drawImage(ink, 0, 0);
+      return out;
+    },
+    [api, maps],
+  );
+
+  const blob = (c: HTMLCanvasElement) => new Promise<Blob | null>((done) => c.toBlob(done, "image/png"));
+
+  /** The Examiner cannot open the board, so a picture of it is kept beside it. Not on every save: now and then, and on leaving. */
+  const keepPicture = useCallback(
+    async (force = false) => {
+      if (!force && Date.now() - pictured.current < PICTURE_EVERY_MS) return;
+      pictured.current = Date.now();
+      try {
+        const c = await compose(1);
+        const b = c && (await blob(c));
+        if (b) await fetch(`${url}?picture=1`, { method: "PUT", body: b, headers: { "Content-Type": "image/png" } });
+      } catch {
+        /* the picture is a courtesy; the board itself is saved */
+      }
+    },
+    [compose, url],
+  );
 
   const save = useCallback(
     async (leaving = false) => {
-      const a = api.current;
-      if (!a || busy.current) return;
+      if (!api || busy.current) return;
       const now = print();
       if (now === kept.current) return setSaved("saved");
       busy.current = true;
       setSaved("saving");
       try {
-        const body = serializeAsJSON(a.getSceneElements(), a.getAppState(), a.getFiles(), "local");
+        const body = serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local");
         // keepalive lets a small save finish while the page closes; a large one is refused by the browser, so only then
         const r = await fetch(url, { method: "PUT", body, headers: { "Content-Type": "application/json" }, keepalive: leaving && body.length < 60000 });
         if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || `The board could not be saved (${r.status}).`);
         kept.current = now;
         setSaveErr(null);
         setSaved(print() === now ? "saved" : "unsaved");
+        if (!leaving) void keepPicture();
       } catch (e) {
         setSaveErr((e as Error).message);
         setSaved("failed");
@@ -78,28 +198,45 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
       if (print() !== kept.current && !leaving) queue();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [print, url],
+    [api, print, url, keepPicture],
   );
 
+  // saved a moment after the first unsaved change, however long the hand keeps moving
+  const saveRef = useRef(save);
+  saveRef.current = save;
   const queue = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
-  }, [save]);
+    if (timer.current) return;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      void saveRef.current();
+    }, SAVE_AFTER_MS);
+  }, []);
 
   const onChange = useCallback(() => {
+    if (!api) return;
+    if (maps.length) tagNewMarks(api, maps);
+    if (spec) settleTyped(api);
+    // the Lab guide reads the board; let it catch up once the hand pauses
+    const seen = `${getSceneVersion(api.getSceneElementsIncludingDeleted())}:${Object.keys(api.getAppState().selectedElementIds).join()}`;
+    if (seen !== seenRef.current) {
+      seenRef.current = seen;
+      if (revTimer.current) clearTimeout(revTimer.current);
+      revTimer.current = setTimeout(() => setRev((n) => n + 1), 200);
+    }
     if (kept.current === null) {
-      // the first call is Excalidraw settling the scene it was given
+      // the first call is Excalidraw settling the scene it was given (a new board is still empty then, and is saved once furnished)
       kept.current = print();
       return;
     }
     if (print() === kept.current) return;
     setSaved((s) => (s === "saving" ? s : "unsaved"));
     queue();
-  }, [print, queue]);
+  }, [api, maps, spec, print, queue]);
 
   useEffect(() => {
     const flush = () => {
       if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
       void save(true);
     };
     const hide = () => document.visibilityState === "hidden" && flush();
@@ -117,34 +254,75 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
     };
   }, [save, print]);
 
-  function download(blob: Blob, ext: string) {
+  function download(b: Blob, name: string) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${fileName}.${ext}`;
+    a.href = URL.createObjectURL(b);
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
   async function picture(kind: "png" | "svg") {
-    const a = api.current;
-    if (!a) return;
-    const scene = { elements: a.getSceneElements(), appState: { ...a.getAppState(), exportBackground: true, exportWithDarkMode: false }, files: a.getFiles() };
-    if (kind === "png") download(await exportToBlob({ ...scene, mimeType: "image/png", exportPadding: 24 }), "png");
-    else download(new Blob([(await exportToSvg({ ...scene, exportPadding: 24 })).outerHTML], { type: "image/svg+xml" }), "svg");
+    if (!api) return;
+    if (kind === "png") {
+      const c = await compose(2);
+      const b = c && (await blob(c));
+      if (b) download(b, `${fileName}.png`);
+      return;
+    }
+    // the SVG holds the drawing only: a live map cannot be put inside one
+    const scene = { elements: live(api).filter((e) => e.opacity !== 0), appState: { ...api.getAppState(), exportBackground: true, exportWithDarkMode: false, viewBackgroundColor: "#ffffff" }, files: api.getFiles() };
+    download(new Blob([(await exportToSvg({ ...scene, exportPadding: 24 })).outerHTML], { type: "image/svg+xml" }), `${fileName}.svg`);
   }
 
   async function file() {
     if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
     await save();
     window.location.href = `${url}?download=1`;
   }
 
+  const mapActions: MapActions = useMemo(
+    () => ({
+      zoom(sid, dz) {
+        if (!api) return;
+        const v = getState(api, sid).view;
+        if (v) showView(api, sid, v, marksOf(api, sid), { ...v, z: Math.max(Z_MIN, Math.min(Z_MAX, v.z + dz)) }, true);
+      },
+      goTo(sid, lon, lat, z) {
+        if (!api) return;
+        const v = getState(api, sid).view;
+        if (v) showView(api, sid, v, marksOf(api, sid), { lon, lat, z: z ?? v.z }, true);
+      },
+      async layerPictures(s: Section) {
+        if (!api) return;
+        // one sheet of tracing paper per layer: that layer's marks alone, on clear paper, all cut to the same window
+        const window_ = (e: El) => e.id === `${s.id}:area`;
+        const names = [{ name: "Base" }, ...s.layers];
+        for (let i = -1; i < s.layers.length; i++) {
+          const marks = live(api).filter((e) => e.frameId === s.id && !tagOf(e)?.own && (tagOf(e)?.layer ?? -1) === i);
+          if (!marks.length) continue;
+          const b = await exportToBlob({ elements: [...live(api).filter(window_), ...marks], appState: { ...api.getAppState(), exportBackground: false, viewBackgroundColor: "transparent" }, files: api.getFiles(), mimeType: "image/png", exportPadding: 0 });
+          download(b, `${fileName} - layer ${i + 1} ${names[i + 1].name}.png`);
+          await new Promise((r) => setTimeout(r, 350));
+        }
+      },
+    }),
+    [api, fileName],
+  );
+
+  const onApi = useCallback((a: unknown) => {
+    setApi(a as Api);
+    // handy in the browser console, and what the browser tests steer by
+    (window as unknown as { bethelBoard: unknown }).bethelBoard = a;
+  }, []);
+  const uiOptions = useMemo(() => ({ canvasActions: { loadScene: false, saveToActiveFile: false, export: false as const, saveAsImage: false, changeViewBackgroundColor: !maps.length } }), [maps.length]);
   const status = { saved: "Saved", unsaved: "Not saved yet", saving: "Saving…", failed: "Not saved" }[saved];
 
   return (
     <>
       <header className="board-bar">
-        <Link className="btn small alt" href={`/lesson/${lessonId}`}>‹ Lesson</Link>
+        <Link className="btn small alt" href={`/lesson/${lessonId}`} onClick={() => void keepPicture(true)}>‹ Lesson</Link>
         <div className="grow board-name">
           <div className="kicker">{kicker}</div>
           <b>{title}</b>
@@ -152,25 +330,32 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
         <span className={`lbl board-status ${saved}`} aria-live="polite" title={saveErr || undefined}>{status}</span>
         {saved === "failed" && <button className="btn small" onClick={() => void save()}>Try again</button>}
         <span className="lbl board-dl">Download</span>
-        <button className="btn small alt" disabled={!initial} onClick={() => void picture("png")}>PNG</button>
-        <button className="btn small alt" disabled={!initial} onClick={() => void picture("svg")}>SVG</button>
-        <button className="btn small alt" disabled={!initial} onClick={() => void file()} title="Opens in Excalidraw, and in Obsidian with the Excalidraw plugin">.excalidraw</button>
+        <button className="btn small alt" disabled={!api} onClick={() => void picture("png")}>PNG</button>
+        <button className="btn small alt" disabled={!api} onClick={() => void picture("svg")}>SVG</button>
+        <button className="btn small alt" disabled={!api} onClick={() => void file()} title="Opens in Excalidraw, and in Obsidian with the Excalidraw plugin">.excalidraw</button>
+        {spec && <button className={`btn small ${guide ? "" : "alt"}`} onClick={() => setGuide(!guide)} aria-pressed={guide}>Lab guide</button>}
       </header>
       {saveErr && <div className="note err board-err">{saveErr} Your drawing is still here; keep this page open and try again.</div>}
-      <div className="board-canvas">
-        {loadErr ? (
-          <div className="note err" style={{ margin: 16 }}>{loadErr} Nothing has been changed. Reload to try again.</div>
-        ) : initial ? (
-          <Excalidraw
-            excalidrawAPI={(a) => (api.current = a)}
-            initialData={initial}
-            onChange={onChange}
-            name={fileName}
-            UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false } }}
-          />
-        ) : (
-          <div className="board-wait">Laying out the board…</div>
-        )}
+      <div className="board-main">
+        <div className={`board-canvas ${maps.length ? "see-through" : ""}`} ref={host}>
+          {loadErr ? (
+            <div className="note err" style={{ margin: 16 }}>{loadErr} Nothing has been changed. Reload to try again.</div>
+          ) : initial ? (
+            <>
+              {api && maps.map((s) => <MapWindow key={s.id} api={api} section={s} host={host} mode={mapMode} setMode={setMapMode} />)}
+              <Excalidraw
+                excalidrawAPI={onApi}
+                initialData={initial}
+                onChange={onChange}
+                name={fileName}
+                UIOptions={uiOptions}
+              />
+            </>
+          ) : (
+            <div className="board-wait">Laying out the board…</div>
+          )}
+        </div>
+        {spec && api && guide && <Guide spec={spec} api={api} rev={rev} mapMode={mapMode} setMapMode={setMapMode} map={mapActions} />}
       </div>
     </>
   );

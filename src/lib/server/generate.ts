@@ -1,10 +1,9 @@
 import { dossierNames } from "./dossier";
-import { generateJSON, sourceBlocks, streamMarkdown } from "./claude";
+import { generateJSON, streamMarkdown } from "./claude";
 import { exampleLessonFile, exampleVivaFile, Phase, systemPrompt } from "./prompts";
 import { parseDoc } from "./frontmatter";
 import { splitExercises } from "../markdown";
 import { toRoman } from "./roman";
-import { listSources } from "./sources";
 import { allLessons, Course, fileExists, getCourse, getLesson, listCourses, listDir, readFile, removePath, renamePath, slugify, writeFile } from "./vault";
 import { COURSES } from "./paths";
 import { allEvents, record } from "./events";
@@ -26,10 +25,6 @@ export function exampleLesson(): { main: string; exercise: string | null; viva: 
   };
 }
 
-function courseSources(course: string) {
-  return sourceBlocks(listSources(course));
-}
-
 /* ---------- ARCHITECTUS: draft a new course ---------- */
 
 export const DEPTHS = {
@@ -43,39 +38,59 @@ export function cleanCourseName(subject: string): string {
   return subject.replace(/[\\/:*?"<>|#^[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
-export async function draftSyllabus(opts: { subject: string; depth: Depth; weeklyHours: number; sourceRels: string[]; onText: (t: string) => void }): Promise<Course> {
-  const name = cleanCourseName(opts.subject);
-  if (!name) throw new Error("Name a subject first.");
-  if (listCourses().some((c) => c.slug === slugify(name))) throw new Error(`You already have a course called ${name}.`);
-  const all = listSources();
-  const picked = all.filter((s) => opts.sourceRels.includes(s.rel));
+/** The course's name, as Claude gave it in the syllabus heading ("# Stoicism Grand Syllabus"). */
+export function syllabusName(md: string): string {
+  const h = md.match(/^#\s+(.+?)\s+Grand Syllabus\s*$/im) || md.match(/^#\s+(.+?)\s*$/m);
+  return cleanCourseName(h ? h[1].replace(/[*_`]/g, "") : "");
+}
+
+/** ARCHITECTUS: the student says what they want to learn, and may name books or other material to build it on.
+ *  Bethel keeps no books: the named material goes into the syllabus's Reading List and References, and the student
+ *  gets hold of it themselves. */
+export async function draftSyllabus(opts: { request: string; material: string; depth: Depth; weeklyHours: number; onText: (t: string) => void }): Promise<Course> {
+  const request = opts.request.trim();
+  const material = opts.material.trim();
+  if (request.length < 2) throw new Error("Say what you want to learn first.");
   const d = DEPTHS[opts.depth] || DEPTHS.standard;
   const text = await streamMarkdown({
     system: SYSTEM("architectus"),
     effort: "high",
     content: [
-      ...(await sourceBlocks(picked)),
+      { type: "text", text: `<student_request>\n${request}\n</student_request>` },
+      ...(material ? [{ type: "text" as const, text: `<named_material note="books, authors, editions or other material the student wants the course built on, in their own words">\n${material}\n</named_material>` }] : []),
       {
         type: "text",
         text:
-          `Subject: ${name}\nDepth: ${d.label}, ${d.modules} (${d.hint}).\nThe student can study about ${opts.weeklyHours} hours a week.\n` +
-          (picked.length ? `The student supplied ${picked.length} source file(s), attached above. Build the reading list and references around them first.\n` : "The student brought no books. Choose the reading list yourself.\n") +
+          `Depth: ${d.label}, ${d.modules} (${d.hint}).\nThe student can study about ${opts.weeklyHours} hours a week.\n` +
+          (material
+            ? "Build the course around the named material first: put each item in the Reading List and cite it in the References of the modules it serves. Then choose whatever else the course needs yourself.\n"
+            : "The student named no material. Choose the reading list yourself.\n") +
           `Write the Grand Syllabus now.`,
       },
     ],
     onText: opts.onText,
   });
   const md = text.replace(/^```(?:markdown)?\s*\n?|\n?```\s*$/g, "").trim();
+  const base = syllabusName(md) || cleanCourseName(request) || "New Course";
+  // a name already on the shelf gets a number, so a new course never lands in an old one's folder
+  let name = base;
+  for (let n = 2; listCourses().some((c) => c.slug === slugify(name)) || fileExists(`${COURSES}/${name}`); n++) name = `${base} (${n})`;
   const dir = `${COURSES}/${name}`;
-  writeFile(`${dir}/${name} Grand Syllabus.md`, `---\naliases:\ntags:\n  - course\n---\n\n${md}\n`);
-  // move the chosen sources into the new course's shelf
-  const { moveSource } = await import("./sources");
-  for (const s of picked) if (s.course !== name) moveSource(s.rel, name);
+  writeFile(`${dir}/${name} Grand Syllabus.md`, `---\naliases:\ntags:\n  - course\n---\n\n${md.replace(/^#\s+.+?\s+Grand Syllabus\s*$/im, `# ${name} Grand Syllabus`)}\n`);
   record("created", { course: name });
   return getCourse(slugify(name))!;
 }
 
 /* ---------- PROTOCOLUS: unlock a module ---------- */
+
+/** Pass 2 may look up passages in free public-domain libraries (see PUBLIC_DOMAIN_LIBRARIES). */
+const LOOKUP_NOTE =
+  "You can search and read a few free libraries of public-domain texts (Perseus, Project Gutenberg, Wikisource and the like). " +
+  "Before you write, look up the exact words of the passages you mean to quote from books old enough to be in the public domain, " +
+  "and quote those word for word, naming the translation where it is one. Do all your looking up first and only then write the file, " +
+  "with no notes about your searching in it. Look up only what you will quote, a few passages at most. " +
+  "For a book that is not in those libraries, or a passage you could not find, keep to the rule: put what the book reports in your own words, without quotation marks, and name the book.";
+
 
 const PLAN_SCHEMA = {
   type: "object",
@@ -141,7 +156,6 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   if (mod.lessons.length) throw new Error("This module already has lessons.");
   const syllabus = course.syllabusPath ? readFile(course.syllabusPath) : "";
   const ex = exampleLesson();
-  const sources = await courseSources(course.name);
   const modName = `Module ${mod.numeral}: ${mod.title}${mod.subtitle ? ` (${mod.subtitle})` : ""}`;
   // what the Examiner learned about this student so far: VIVA VOCE says to use it for the next Module
   const memory = examinerRecord(course, allEvents());
@@ -149,7 +163,6 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     ? ""
     : " The examiner_record holds the Examiner's notes on this student. As VIVA VOCE directs, use its timing audits to set each Temporal Weight by the student's real pace, and where a lesson touches an open blind spot, build its review into that lesson.";
   const context = [
-    ...sources,
     { type: "text" as const, text: `<grand_syllabus>\n${syllabus}\n</grand_syllabus>` },
     ...(remember ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its depth and richness, not its content. It was written before two changes, so follow the instructions over it where they differ: it has a Scholar's Library section (new lessons have none: the books are quoted as evidence inside the sections), and its sections are not yet written as Point, Evidence, Explain">\n${ex.main}\n</example_lesson>` },
@@ -188,8 +201,9 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
       content: [
         ...context,
         { type: "text", text: `<lesson_map module="${modName}">\n${mapText}\n</lesson_map>` },
-        { type: "text", text: `Pass 2. Write the complete file for Lesson ${i + 1} of ${L.length}: "${l.title}".${i === 0 ? " It is the first lesson." : ""}${i === L.length - 1 ? " It is the last lesson." : ""}${remember}` },
+        { type: "text", text: `Pass 2. Write the complete file for Lesson ${i + 1} of ${L.length}: "${l.title}".${i === 0 ? " It is the first lesson." : ""}${i === L.length - 1 ? " It is the last lesson." : ""}${remember}\n\n${LOOKUP_NOTE}` },
       ],
+      lookup: true,
       onText: (t) => tick(t.length),
     });
     const body = md.replace(/^```(?:markdown)?\s*\n?|\n?```\s*$/g, "").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
@@ -249,7 +263,6 @@ export async function writeExercise(lessonId: string, focus: string, onText: (t:
     system: SYSTEM("exercitium"),
     effort: "high",
     content: [
-      ...await courseSources(course.name),
       ...(ex?.exercise ? [{ type: "text" as const, text: `<example_exercise note="house style to match, from another lesson">\n${ex.exercise}\n</example_exercise>` }] : []),
       { type: "text", text: `<lesson course="${course.name}">\n${parseDoc(text).body}\n</lesson>` },
       { type: "text", text: `Write Exercise ${numeral} for this lesson now.${lesson.board ? " This lesson has a Lab board." : ""}${focus ? `\nThe student asks you to focus on: ${focus}` : ""}` },

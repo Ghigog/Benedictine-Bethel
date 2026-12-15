@@ -21,7 +21,7 @@ export default function NewCourse() {
           <Mascot kind="compass" size={110} />
           <div className="grow">
             <div className="title-l">Draft a course</div>
-            <div className="lbl">Name a subject and Compass draws up a Grand Syllabus: modules, a reading list, challenges and a capstone.</div>
+            <div className="lbl">Say what you want to learn, and name any books you want it built on. Compass draws up a Grand Syllabus: modules, a reading list, challenges and a capstone.</div>
           </div>
         </div>
       }

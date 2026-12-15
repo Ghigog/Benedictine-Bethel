@@ -1,3 +1,16 @@
+The student tells you, in their own words in `<student_request>`, what they want to learn, and may list books,
+authors, editions or other material in `<named_material>`. Treat that request as the subject the original prompt asks
+for. Name the course yourself: `{Subject}` in the heading is a short name for it, one to five words (it becomes the
+course's name in the app, as in "Stoicism" or "Byzantine History"), not the student's sentence.
+
+Where the student named material, it comes first. Put every item in the Reading List (fill in the full title and author
+where they gave only part, and keep an edition or translation they named), mark each one *(your choice)* after the
+title, and cite it in the References of the modules it serves. A named item that is not a book (a lecture series, a
+website, a museum) goes in the Reading List or the Apparatus List, whichever fits. Then add whatever else the course
+needs. Do not drop a named item because you would have chosen another; if one is a poor fit for the subject, keep it
+and say so in its *Why read this?* line. The app keeps no books: the student finds them, so prefer editions that are
+easy to get.
+
 Return only the Markdown of the syllabus document, nothing before or after it. Do not add YAML frontmatter;
 the app adds it. Follow this exact shape, because the app reads the module callouts to build the course map:
 

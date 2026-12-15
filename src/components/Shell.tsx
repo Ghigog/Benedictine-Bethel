@@ -8,8 +8,7 @@ const ROOMS = [
   { href: "/", label: "Desk", key: "1", icon: <path d="M5 18a7 7 0 0 1 14 0zM3 18h18M12 8v3" /> },
   { href: "/library", label: "Library", key: "2", icon: <path d="M5 4h4v16H5zM10 6h4v14h-4zM15 5l4-1 2 15-4 1z" /> },
   { href: "/week", label: "Week", key: "3", icon: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l3 2M5 4l3 2M19 4l-3 2" /></> },
-  { href: "/archive", label: "Archive", key: "4", icon: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 9h16M4 15h16M10 6h4M10 12h4M10 18h4" /></> },
-  { href: "/study", label: "Study", key: "5", icon: <path d="M12 21V11M12 14c-4 0-6-3-6-6 4 0 6 3 6 6zM12 12c3 0 5-2 5-5-3 0-5 2-5 5z" /> },
+  { href: "/study", label: "Study", key: "4", icon: <path d="M12 21V11M12 14c-4 0-6-3-6-6 4 0 6 3 6 6zM12 12c3 0 5-2 5-5-3 0-5 2-5 5z" /> },
 ];
 
 const FOCUS = /^\/(lesson|viva)\//;
@@ -43,7 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("pointerdown", h);
   }, []);
 
-  // keys 1-5 walk between rooms, Escape leaves a focus room
+  // keys 1-4 walk between rooms, Escape leaves a focus room
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;

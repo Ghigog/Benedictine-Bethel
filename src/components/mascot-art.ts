@@ -55,24 +55,6 @@ ${ticks}${sess}
 </g>`;
 };
 
-export const DRAWERS = (p: string) => `
-<ellipse cx="100" cy="184" rx="56" ry="7" fill="#3A4047" opacity=".09"/>
-<g class="m-roll"><g class="m-bob">
-<path d="M88 34l4-12h22l4 6h10v10z" fill="#FFF3C4" class="ink" style="stroke-width:2.4"/>
-<rect x="52" y="36" width="96" height="136" rx="22" fill="#EEF3F7" class="ink"/>
-<rect x="62" y="46" width="76" height="56" rx="14" fill="#fff" class="ink" style="stroke-width:2.4"/>
-<path d="M81 72q5-8 10 0M109 72q5-8 10 0" class="ink" style="stroke-width:3" fill="none"/>
-<ellipse cx="74" cy="82" rx="7" ry="4" fill="#FF8FA0" opacity=".45"/><ellipse cx="126" cy="82" rx="7" ry="4" fill="#FF8FA0" opacity=".45"/>
-<path class="m-mouth-open" d="M90 82q10 9 20 0" fill="none" stroke="#4A3C38" stroke-width="2.6" stroke-linecap="round"/>
-<rect x="62" y="110" width="76" height="26" rx="10" fill="#fff" class="ink" style="stroke-width:2.4"/><rect x="88" y="120" width="24" height="7" rx="3.5" fill="#C9D3DA" stroke="#4A3C38" stroke-width="1.8"/>
-<rect x="62" y="140" width="76" height="26" rx="10" fill="#fff" class="ink" style="stroke-width:2.4"/><rect x="88" y="150" width="24" height="7" rx="3.5" fill="#C9D3DA" stroke="#4A3C38" stroke-width="1.8"/>
-<path d="M52 112q-14 2-14 14" class="ink" style="stroke-width:5" fill="none"/><path d="M148 112q16-4 18-18" class="ink" style="stroke-width:5" fill="none"/>
-<rect x="156" y="74" width="24" height="20" rx="3" fill="#BFE5F6" class="ink" style="stroke-width:2.4" transform="rotate(10 168 84)"/>
-</g>
-<circle cx="70" cy="178" r="6" fill="#9AA3AA" class="ink" style="stroke-width:2.4"/><circle cx="130" cy="178" r="6" fill="#9AA3AA" class="ink" style="stroke-width:2.4"/>
-</g>`;
-
-/** Sprout grows with the streak: stage 0 (seedling) to 3 (in bloom). */
 export const SPROUT = (p: string, stage = 2) => `
 <ellipse cx="100" cy="180" rx="52" ry="7" fill="#3A4047" opacity=".09"/>
 <path d="M100 104V${[88, 80, 70, 62][stage]}" class="ink" style="stroke-width:4" fill="none"/>

@@ -17,7 +17,8 @@ export function Drafting({ depths, weeklyHours, hasKey, open = [], limit = 2 }: 
   // stability: with two courses already open, a new one is a decision, not a reflex
   const crowded = open.length >= limit;
   const [anyway, setAnyway] = useState(false);
-  const [subject, setSubject] = useState("");
+  const [request, setRequest] = useState("");
+  const [material, setMaterial] = useState("");
   const [depth, setDepth] = useState("standard");
   const [text, setText] = useState<string | null>(null);
   const [made, setMade] = useState<Made | null>(null);
@@ -31,7 +32,7 @@ export function Drafting({ depths, weeklyHours, hasKey, open = [], limit = 2 }: 
     setText("");
     play("whoosh");
     try {
-      const r = await streamPost("/api/courses/draft", { subject, depth, weeklyHours, sources: [], anyway }, (e) => {
+      const r = await streamPost("/api/courses/draft", { request, material, depth, weeklyHours, anyway }, (e) => {
         if (e.type === "text") setText((t) => (t || "") + String(e.text));
       });
       setMade(r.course as Made);
@@ -94,8 +95,12 @@ export function Drafting({ depths, weeklyHours, hasKey, open = [], limit = 2 }: 
             </div>
           )}
           <label className="field">
-            <span className="lbl">Subject</span>
-            <input className="input" name="course-subject" autoComplete="off" autoCorrect="off" spellCheck={false} data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Byzantine History, Music Theory, Stoicism" maxLength={300} />
+            <span className="lbl">What do you want to learn?</span>
+            <textarea className="textarea" style={{ minHeight: 84 }} name="course-request" rows={3} autoComplete="off" spellCheck data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="e.g. Byzantine history from Constantine to 1453, mostly how the state survived so long" maxLength={2000} />
+          </label>
+          <label className="field">
+            <span className="lbl">Books or material to build it on (optional)</span>
+            <textarea className="textarea" style={{ minHeight: 84 }} name="course-material" rows={3} autoComplete="off" spellCheck data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Titles, authors, editions, a lecture series, anything. e.g. Procopius, The Secret History; Judith Herrin, Byzantium" maxLength={4000} />
           </label>
           <div className="field">
             <span className="lbl">Depth: {depths[depth].hint}</span>
@@ -105,8 +110,8 @@ export function Drafting({ depths, weeklyHours, hasKey, open = [], limit = 2 }: 
               ))}
             </div>
           </div>
-          <p className="lbl" style={{ margin: 0 }}>Compass drafts the syllabus and suggests a reading list for you.</p>
-          <button className="btn" disabled={busy || subject.trim().length < 2 || (crowded && !anyway)} onClick={draft}>Draw up the syllabus</button>
+          <p className="lbl" style={{ margin: 0 }}>Compass builds the syllabus on what you named first and chooses the rest. Bethel keeps no books: get hold of the ones on the reading list yourself. When it writes lessons, Claude looks up old, public-domain books in free online libraries so its quotes are word for word.</p>
+          <button className="btn" disabled={busy || request.trim().length < 2 || (crowded && !anyway)} onClick={draft}>Draw up the syllabus</button>
         </>
       ) : (
         <>

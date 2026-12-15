@@ -22,7 +22,9 @@ lesson, the Synaptic Bridge and the Scholar's Friction) as Point, Evidence, Expl
   short excerpt from that book, placed right here beside the point it supports and not gathered anywhere else: a
   `> [!quote] Author, *Title*` callout (for example Herodotus, *The Histories*, beside a point about water). Quote only
   words you are sure the book contains, and keep a quote to a sentence or two; if you are not sure of the exact words,
-  put in the same callout what the book reports, in your own words and without quotation marks. Where no book fits, the evidence is
+  put in the same callout what the book reports, in your own words and without quotation marks. Where you were able to
+  read the passage itself in a public-domain library, quote it word for word and name the translator in the callout's
+  title where it is a translation (Herodotus, *The Histories*, tr. Rawlinson). Where no book fits, the evidence is
   a fact, a figure, a worked case or an observation. In the Lab Protocol the evidence is the numbered steps the student
   carries out, plus an excerpt where one fits.
 - **Explain.** How the evidence proves the point, and what it means for the student's hands or for the Grand Challenge.

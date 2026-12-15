@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { apiKey, getSettings, provider } from "./settings";
 import { CliError, cliStatus, runCli } from "./cli";
-import { epubText } from "./books";
 
 export class NoKeyError extends Error {
   constructor(msg = "No Claude API key yet. Add one in Settings, or switch to Claude Code.") {
@@ -113,27 +112,92 @@ export async function generateJSON<T>(opts: {
   return JSON.parse(textOf(msg)) as T;
 }
 
-/** Stream Markdown text, calling onText with each piece. Returns the whole text. */
-export async function streamMarkdown(opts: { system: string; content: Content; effort?: Effort; maxTokens?: number; onText: (t: string) => void }): Promise<string> {
+/* ---------- looking up public-domain passages ---------- */
+
+/** Free libraries of public-domain texts. While writing a lesson Claude may search these and read a passage from them,
+ *  so a quote from an old book is word for word. Nothing else on the web is reachable, and nothing is stored. */
+export const PUBLIC_DOMAIN_LIBRARIES = [
+  "perseus.tufts.edu", // Greek and Latin classics, with translations
+  "gutenberg.org", // Project Gutenberg
+  "wikisource.org", // Wikisource, every language
+  "ccel.org", // Christian Classics Ethereal Library
+  "newadvent.org", // the Church Fathers in translation
+  "thelatinlibrary.com",
+  "sacred-texts.com",
+  "penelope.uchicago.edu", // LacusCurtius: Loeb translations now out of copyright
+  "oll.libertyfund.org", // Online Library of Liberty
+  "standardebooks.org",
+];
+
+/** How many searches and page reads one lesson may make, and how much of a page Claude reads: enough for a few
+ *  quotes, small enough that a lesson costs only a little more than before. */
+const LOOKUP = { searches: 4, fetches: 5, pageTokens: 12000 };
+
+function lookupTools(): Anthropic.Beta.Messages.BetaToolUnion[] {
+  return [
+    { type: "web_search_20260318", name: "web_search", max_uses: LOOKUP.searches, allowed_domains: PUBLIC_DOMAIN_LIBRARIES },
+    { type: "web_fetch_20260318", name: "web_fetch", max_uses: LOOKUP.fetches, allowed_domains: PUBLIC_DOMAIN_LIBRARIES, max_content_tokens: LOOKUP.pageTokens },
+  ];
+}
+
+/** Claude Code's permission rules for the same libraries. A rule names one host, so the common ones are spelled out. */
+export function cliLookupRules(): string[] {
+  const hosts = new Set<string>();
+  for (const d of PUBLIC_DOMAIN_LIBRARIES) {
+    hosts.add(d);
+    hosts.add(`www.${d}`);
+  }
+  for (const l of ["en", "la", "el", "grc", "fr", "de", "it", "es"]) hosts.add(`${l}.wikisource.org`);
+  return ["WebSearch", ...[...hosts].map((h) => `WebFetch(domain:${h})`)];
+}
+
+/** Text that follows the last lookup: what Claude wrote once its reading was done. A lesson written with lookups
+ *  is asked to read first and write after, so any note it made along the way is left out of the file. */
+function finalText(blocks: Anthropic.Beta.Messages.BetaContentBlock[]): string {
+  let start = 0;
+  blocks.forEach((b, i) => {
+    if (b.type !== "text" && b.type !== "thinking" && b.type !== "redacted_thinking") start = i + 1;
+  });
+  return blocks.slice(start).map((b) => (b.type === "text" ? b.text : "")).join("");
+}
+
+/** Stream Markdown text, calling onText with each piece. Returns the whole text.
+ *  With lookup, Claude may search and read the free public-domain libraries above before it writes. */
+export async function streamMarkdown(opts: { system: string; content: Content; effort?: Effort; maxTokens?: number; lookup?: boolean; onText: (t: string) => void }): Promise<string> {
   if (provider() === "cli") {
     if (!cliStatus().loggedIn) throw new NoKeyError(notReadyMessage());
-    const r = await runCli({ system: opts.system, prompt: asText(opts.content), model: cliModel(), effort: opts.effort ?? "high", onText: opts.onText });
+    const r = await runCli({ system: opts.system, prompt: asText(opts.content), model: cliModel(), effort: opts.effort ?? "high", onText: opts.onText, ...(opts.lookup ? { tools: ["WebSearch", "WebFetch"], allow: cliLookupRules() } : {}) });
     return r.text;
   }
   const m = model();
-  const stream = client().beta.messages.stream({
-    model: m,
-    max_tokens: opts.maxTokens ?? 64000,
-    system: opts.system,
-    cache_control: { type: "ephemeral" },
-    messages: [{ role: "user", content: opts.content }],
-    output_config: { effort: opts.effort ?? "high" },
-    ...fallbackParams(m),
-  });
-  stream.on("text", (t) => opts.onText(t));
-  const msg = await stream.finalMessage();
-  check(msg);
-  return textOf(msg);
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{ role: "user", content: opts.content }];
+  const blocks: Anthropic.Beta.Messages.BetaContentBlock[] = [];
+  let container: string | undefined;
+  // a turn that searches and reads can pause on the server's side; send it back and it carries on (a few times at most)
+  for (let round = 0; ; round++) {
+    const stream = client().beta.messages.stream({
+      model: m,
+      max_tokens: opts.maxTokens ?? 64000,
+      system: opts.system,
+      cache_control: { type: "ephemeral" },
+      messages,
+      output_config: { effort: opts.effort ?? "high" },
+      ...(opts.lookup ? { tools: lookupTools() } : {}),
+      ...(container ? { container } : {}),
+      ...fallbackParams(m),
+    });
+    stream.on("text", (t) => opts.onText(t));
+    const msg = await stream.finalMessage();
+    blocks.push(...msg.content);
+    container = msg.container?.id ?? container;
+    if (msg.stop_reason !== "pause_turn") {
+      check(msg);
+      break;
+    }
+    if (round >= 5) throw new Error("Claude kept looking things up and didn't finish writing. Try again.");
+    messages.push({ role: "assistant", content: msg.content });
+  }
+  return opts.lookup ? finalText(blocks) : blocks.map((b) => (b.type === "text" ? b.text : "")).join("");
 }
 
 function notReadyMessage(): string {
@@ -191,25 +255,4 @@ const PROMPT_DIR = path.join(process.cwd(), "prompts");
 
 export function prompt(name: string): string {
   return fs.readFileSync(path.join(PROMPT_DIR, `${name}.md`), "utf8");
-}
-
-/** Attach the course's books: PDFs as documents, EPUBs as their plain text. */
-export async function sourceBlocks(files: { name: string; full: string; title?: string; author?: string | null }[], budgetBytes = 24 * 1024 * 1024): Promise<Content> {
-  const out: Content = [];
-  let used = 0;
-  for (const f of files) {
-    const label = f.title ? `${f.title}${f.author ? `, by ${f.author}` : ""}` : f.name;
-    if (/\.pdf$/i.test(f.name)) {
-      const size = fs.statSync(f.full).size;
-      if (used + size > budgetBytes) continue;
-      used += size;
-      out.push({ type: "document", title: label, source: { type: "base64", media_type: "application/pdf", data: fs.readFileSync(f.full).toString("base64") } });
-    } else if (/\.epub$/i.test(f.name)) {
-      const text = await epubText(f.full).catch(() => "");
-      if (!text || used + text.length > budgetBytes) continue;
-      used += text.length;
-      out.push({ type: "document", title: label, source: { type: "text", media_type: "text/plain", data: text } });
-    }
-  }
-  return out;
 }

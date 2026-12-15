@@ -1,12 +1,12 @@
 # Benedictine Bethel
 
-A study app for a self-directed university. Name a subject at the Drafting Table and Claude drafts the course and its reading list, and work through each lesson, exercise and Viva Voce with Claude. Everything is kept as plain Markdown, and you can export it whenever you like.
+A study app for a self-directed university. Say at the Drafting Table what you want to learn, and name any books or material you want it built on, and Claude drafts the course and its reading list, and work through each lesson, exercise and Viva Voce with Claude. Everything is kept as plain Markdown, and you can export it whenever you like.
 
-Sources come in from a GitHub repo, a zip, or a local folder, and are filed in the Archive, one drawer per top-level folder. Imports never create courses; courses only come from the Drafting Table.
+Bethel keeps no books. The books on a course's reading list are the student's own to get hold of. While writing a lesson, Claude may search a few free libraries of public-domain texts (Perseus, Project Gutenberg, Wikisource, CCEL, New Advent, The Latin Library and others, listed in `PUBLIC_DOMAIN_LIBRARIES` in `src/lib/server/claude.ts`) and read a passage, so a quote from an old book is word for word; anything else it puts in its own words and names the book. Courses only come from the Drafting Table. An older vault's `06_Sources` folder is left on disk and in the export, but nothing reads it.
 
 ## What's in it
 
-Seven campus rooms, each with a resident:
+Six campus rooms, each with a resident:
 
 | Room | Resident | What it does |
 |---|---|---|
@@ -15,9 +15,8 @@ Seven campus rooms, each with a resident:
 | Reading Room (`/lesson/...`) | | Lesson one section to a page (tap Next, or swipe), exercises, write a new exercise, mark progress. The module's introduction and Cartographer's Directive, written into its first lesson, show with the module in the Library instead |
 | Examination Hall (`/viva/...`, `/capstone/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict. Also the Capstone Defence |
 | Observatory (`/week`) | Tick the clock | The plan, study days and hours, write deadlines into lessons |
-| Archive (`/archive`) | Drawers | Sources per course (PDF, Markdown, notes), export |
 | Study (`/study`) | Sprout | Rank, streak plant, seal cabinet, stats |
-| Drafting Table (`/new`) | Compass | Draft a new course from a subject and your sources |
+| Drafting Table (`/new`) | Compass | Draft a new course from what you want to learn, built on any books or material you name |
 
 The vault's prompt pipeline (`02_Prompts`) lives in `prompts/` as app-ready versions (ARCHITECTUS, PROTOCOLUS, EXERCITIUM, VIVA VOCE, plus the shared tutor voice). HORARIUM is replaced by a deterministic scheduler that always plans from today, so nothing is ever overdue.
 
@@ -72,7 +71,7 @@ When the app runs on your own computer you can switch to **Claude Code on this c
 
 ## Data
 
-- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, sources in `06_Sources/`, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, study events, open Viva sessions).
+- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, study events, open Viva sessions).
 - Back up `DATA_DIR` and you have everything.
 
 ## Checks

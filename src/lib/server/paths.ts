@@ -15,7 +15,14 @@ export function vaultDir(): string {
 
 export const COURSES = "03_Courses";
 export const ASSETS = "05_Assets";
+/** Where the old Archive kept books (06_Sources). Bethel no longer reads or writes it: books are the student's own,
+ *  and Claude finds public-domain passages itself. The folder is left on disk, and in the export, as it was. */
 export const SOURCES = "06_Sources";
+
+/** A file or folder name safe to write in the vault. */
+export function safeName(name: string): string {
+  return path.basename(name).replace(/[^\w .()\-&,']/g, "_").slice(0, 120) || "file";
+}
 
 /** Resolve a vault-relative path and refuse anything that escapes the vault. */
 export function safeVaultPath(rel: string): string {

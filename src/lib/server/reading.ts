@@ -1,4 +1,5 @@
 import { ymd } from "../dates";
+import { lessonPages, splitExercises } from "../markdown";
 import { record } from "./events";
 import { parseDoc } from "./frontmatter";
 import { Course, fileExists, getCourse, Lesson, Module, readFile, Reference, setReference, writeFile } from "./vault";
@@ -31,6 +32,14 @@ export function moduleLibrary(mod: Module): { lesson: Lesson; books: LibraryBook
   return mod.lessons
     .map((lesson) => ({ lesson, books: fileExists(lesson.path) ? scholarsLibrary(parseDoc(readFile(lesson.path)).body) : [] }))
     .filter((x) => x.books.length);
+}
+
+/** The module's own introduction: the `# Module …` heading and Cartographer's Directive that PROTOCOLUS
+ *  writes at the top of the first lesson. Shown with the module in the Library, not inside the lesson. */
+export function moduleIntroduction(mod: Module): { title: string; md: string } | null {
+  const first = mod.lessons[0];
+  if (!first || !fileExists(first.path)) return null;
+  return lessonPages(splitExercises(parseDoc(readFile(first.path)).body).main).module;
 }
 
 export const READING_PROMPT = "Keep one sentence from what you read.";

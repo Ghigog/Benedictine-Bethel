@@ -155,3 +155,82 @@ export function splitExercises(body: string): { main: string; exercises: { title
   }));
   return { main, exercises };
 }
+
+/* ---------- Lesson pages ---------- */
+
+export type LessonPage = { title: string; md: string };
+
+const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const TIMING = /^(?:temporal weight|deep work block|recovery period|estimate\b)/i;
+
+/** Tidy a page: no rules or blank lines at either end. */
+function trimPage(lines: string[]): string {
+  const l = [...lines];
+  while (l.length && (!l[0].trim() || RULE.test(l[0]))) l.shift();
+  while (l.length && (!l[l.length - 1].trim() || RULE.test(l[l.length - 1]))) l.pop();
+  return l.join("\n");
+}
+
+/** Cut a lesson (the part before its exercises) into pages to tap through, and lift out the module's
+ *  own introduction (the `# Module …` heading and its Cartographer's Directive, which PROTOCOLUS writes
+ *  into the first lesson) so it can be shown with the module instead. The file itself is not changed.
+ *  A page starts at the Scholar's Library, at each numbered section (`### 1. The Theoretical Anchor`)
+ *  and at any other heading of level 1 or 2; the short timing sections share one page. */
+export function lessonPages(main: string): { module: { title: string; md: string } | null; pages: LessonPage[] } {
+  type Sec = { kind: "page" | "module" | "lesson" | "lead"; title: string; lines: string[] };
+  const secs: Sec[] = [{ kind: "lead", title: "", lines: [] }];
+  let fence = false;
+  let seenLesson = false;
+  for (const line of main.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    const h = fence ? null : line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (h) {
+      const level = h[1].length;
+      const text = h[2].replace(/[*_]/g, "").trim();
+      const numbered = /^\d+[.)]\s+/.test(text);
+      const cur = secs[secs.length - 1];
+      if (/^scholar[’']?s library\b/i.test(text)) {
+        secs.push({ kind: "page", title: "Scholar's Library", lines: [line] });
+        continue;
+      }
+      if (level === 1 && /^module\b/i.test(text) && !seenLesson) {
+        secs.push({ kind: "module", title: text, lines: [] });
+        continue;
+      }
+      if (level <= 2 && /^lesson\b/i.test(text)) {
+        seenLesson = true;
+        secs.push({ kind: "lesson", title: text, lines: [] });
+        continue;
+      }
+      if (numbered || level <= 2 || ((cur.kind === "lesson" || cur.kind === "lead") && level <= 3)) {
+        secs.push({ kind: "page", title: text.replace(/^\d+[.)]\s+/, ""), lines: [line] });
+        continue;
+      }
+    }
+    secs[secs.length - 1].lines.push(line);
+  }
+
+  const modSec = secs.find((s) => s.kind === "module");
+  const module = modSec ? { title: modSec.title.replace(/\s*[-–—:]\s*Lesson Protocol\s*$/i, "").trim(), md: trimPage(modSec.lines) } : null;
+
+  const pages: LessonPage[] = [];
+  let carry: string[] = []; // text under the lesson's own title (or before any heading) goes on the next page
+  for (const s of secs) {
+    if (s.kind === "module") continue;
+    if (s.kind === "lead" || s.kind === "lesson") {
+      if (trimPage(s.lines)) carry.push(trimPage(s.lines), "");
+      continue;
+    }
+    const prev = pages[pages.length - 1];
+    if (prev && TIMING.test(s.title) && prev.title === "Time and rest") {
+      prev.md += "\n\n" + trimPage(s.lines);
+      continue;
+    }
+    const md = trimPage([...(carry.length && s.title !== "Scholar's Library" ? carry : []), ...s.lines]);
+    if (s.title !== "Scholar's Library") carry = [];
+    pages.push({ title: TIMING.test(s.title) ? "Time and rest" : s.title, md });
+  }
+  if (carry.length) pages.push({ title: "Lesson", md: trimPage(carry) });
+  const kept = pages.filter((p) => p.md.trim());
+  return { module, pages: kept.length ? kept : [{ title: "Lesson", md: trimPage(main.split(/\r?\n/)) }] };
+}

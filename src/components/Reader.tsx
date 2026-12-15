@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, streamPost } from "@/lib/client/api";
 import { renderMarkdown } from "@/lib/markdown";
@@ -13,7 +13,8 @@ export function Reader(props: {
   lessonId: string;
   courseSlug: string;
   stage: Stage;
-  main: string;
+  pages: { title: string; html: string }[];
+  moduleIntroHref?: string | null;
   exercises: { title: string; html: string }[];
   hasKey: boolean;
   nextLesson: { id: string; title: string } | null;
@@ -34,10 +35,28 @@ export function Reader(props: {
   const [said, setSaid] = useState("");
   const [kept, setKept] = useState(props.reflections);
   const top = useRef<HTMLDivElement>(null);
+  // the lesson is read a page at a time; the page you were on is kept for when you come back
+  const pageKey = `bethel:lesson-page:${props.lessonId}`;
+  const last = props.pages.length - 1;
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    const kept = Number(window.localStorage.getItem(pageKey));
+    if (kept > 0 && kept <= last) setPage(kept);
+  }, [pageKey, last]);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const exCount = props.exercises.length;
   const NEW = exCount + 1;
 
   const liveHtml = useMemo(() => (writing ? renderMarkdown(writing.replace(/^```(?:markdown)?\s*\n?/, "")) : ""), [writing]);
+
+  function turn(i: number) {
+    const to = Math.max(0, Math.min(last, i));
+    if (to === page) return;
+    setPage(to);
+    window.localStorage.setItem(pageKey, String(to));
+    play("tap");
+    top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function pick(i: number) {
     setTab(i);
@@ -146,15 +165,51 @@ export function Reader(props: {
 
       {tab === 0 && (
         <>
-          <article className="prose enter" dangerouslySetInnerHTML={{ __html: props.main }} />
-          {stage === "read" && (
-            <button className="btn" disabled={busy} onClick={() => mark("read")}>
-              I've read it
-            </button>
+          {props.pages.length > 1 && (
+            <nav className="pager-dots" aria-label="Lesson pages">
+              {props.pages.map((p, i) => (
+                <button key={i} className={i === page ? "on" : i < page ? "seen" : ""} aria-current={i === page ? "page" : undefined} onClick={() => turn(i)} title={p.title} aria-label={`Page ${i + 1}: ${p.title}`} />
+              ))}
+            </nav>
           )}
-          {stage !== "read" && exCount > 0 && (
-            <button className="btn alt" onClick={() => pick(exCount)}>Go to the exercise</button>
+          {props.pages.length > 1 && (
+            <div className="lbl">
+              Page {page + 1} of {props.pages.length}
+            </div>
           )}
+          {page === 0 && props.moduleIntroHref && (
+            <Link href={props.moduleIntroHref} className="note" style={{ color: "inherit" }}>
+              This module's introduction and its Cartographer's Directive are in the Library, with the module.
+            </Link>
+          )}
+          <article
+            key={page}
+            className="prose enter"
+            dangerouslySetInnerHTML={{ __html: props.pages[page].html }}
+            onTouchStart={(e) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+            onTouchEnd={(e) => {
+              const s0 = swipe.current;
+              swipe.current = null;
+              if (!s0) return;
+              const dx = e.changedTouches[0].clientX - s0.x;
+              const dy = e.changedTouches[0].clientY - s0.y;
+              if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) turn(page + (dx < 0 ? 1 : -1));
+            }}
+          />
+          <div className="pager">
+            {page > 0 ? (
+              <button className="btn alt" onClick={() => turn(page - 1)}>‹ Back</button>
+            ) : <span />}
+            {page < last ? (
+              <button className="btn" onClick={() => turn(page + 1)}><span>Next: {props.pages[page + 1].title}</span> ›</button>
+            ) : stage === "read" ? (
+              <button className="btn" disabled={busy} onClick={() => mark("read")}>
+                I've read it
+              </button>
+            ) : exCount > 0 ? (
+              <button className="btn alt" onClick={() => pick(exCount)}>Go to the exercise</button>
+            ) : <span />}
+          </div>
         </>
       )}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMarkdown, splitExercises } from "@/lib/markdown";
+import { lessonPages, renderMarkdown, splitExercises } from "@/lib/markdown";
 import { setField, parseDoc } from "@/lib/server/frontmatter";
 import { buildPlan, PlanTask } from "@/lib/schedule";
 import { rankFor, standing, streak } from "@/lib/game";
@@ -30,6 +30,33 @@ describe("markdown", () => {
     expect(main.trim()).toBe("# Lesson\nbody");
     expect(exercises.map((e) => e.title)).toEqual(["Exercise I - Clay", "Exercise II - Fire"]);
     expect(exercises[0].md).toBe("do it");
+  });
+  it("cuts a lesson into pages and lifts the module introduction out of it", () => {
+    const md = [
+      "## Scholar's Library", "", "- **A Book** by Someone", "\t- *Why it helps.*", "", "---", "",
+      "# Module II: The River - Lesson Protocol", "", "> [!quote] The Cartographer's Directive", "> Follow the water.", "",
+      "## Lesson I: Reading the Flood", "Opening words.", "",
+      "### 1. The Theoretical Anchor", "Scarcity binds.", "#### A detail", "still the anchor", "",
+      "### 2. The Practical Logic", "Why it matters.", "",
+      "### 3. The Lab Protocol", "1. Go outside", "",
+      "### 4. The KPI (Success State)", "A map.", "",
+      "### 5. Temporal Weight", "2 Hours.", "### 6. Deep Work Block", "1 Hour.", "### 7. Recovery Period", "Overnight.", "",
+      "---", "", "## The Synaptic Bridge", "Next time.",
+    ].join("\n");
+    const { module, pages } = lessonPages(md);
+    expect(module?.title).toBe("Module II: The River");
+    expect(module?.md).toContain("Cartographer's Directive");
+    expect(pages.map((p) => p.title)).toEqual(["Scholar's Library", "The Theoretical Anchor", "The Practical Logic", "The Lab Protocol", "The KPI (Success State)", "Time and rest", "The Synaptic Bridge"]);
+    expect(pages[1].md).toContain("Opening words.");
+    expect(pages[1].md).toContain("still the anchor");
+    expect(pages[5].md).toContain("Overnight.");
+    expect(pages.some((p) => p.md.includes("Follow the water"))).toBe(false);
+  });
+  it("keeps a lesson without sections on one page", () => {
+    const { module, pages } = lessonPages("# Lesson I: Clay\n\n> [!quote] The Potter's Directive\n> Know your material.\n\nClay shrinks.");
+    expect(module).toBeNull();
+    expect(pages).toHaveLength(1);
+    expect(pages[0].md).toContain("Potter's Directive");
   });
 });
 

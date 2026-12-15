@@ -34,7 +34,8 @@ function quotedBooks(md: string): LibraryBook[] {
   const out: LibraryBook[] = [];
   const seen = new Set<string>();
   for (const line of splitExercises(md).main.split(/\r?\n/)) {
-    const m = line.match(/^>\s*\[!quote\][-+]?\s+(.+?),\s*[*_]([^*_]+)[*_]\s*$/i);
+    // "Author, *Title*", also "Author, in *Edited Volume*" and "Author, *Title*, Book VIII"
+    const m = line.match(/^>\s*\[!quote\][-+]?\s+(.+?),\s*(?:in\s+)?[*_]([^*_]+)[*_](?:[\s,;:.(].*)?$/i);
     if (!m) continue;
     const key = m[2].trim().toLowerCase();
     if (seen.has(key)) continue;

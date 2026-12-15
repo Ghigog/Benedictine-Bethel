@@ -72,6 +72,11 @@ describe("the vault", () => {
     expect(names.some((n) => n.startsWith("University/03_Courses/Pottery/"))).toBe(true);
   });
 
+  it("refuses paths outside the vault", async () => {
+    const { safeVaultPath } = await import("@/lib/server/paths");
+    expect(() => safeVaultPath("../../etc/passwd")).toThrow();
+  });
+
   it("names a new course from its syllabus heading", async () => {
     const { syllabusName } = await import("@/lib/server/generate");
     expect(syllabusName("# Byzantine History Grand Syllabus\n\n> [!quote] The Proctor's Statement")).toBe("Byzantine History");
@@ -86,11 +91,6 @@ describe("the vault", () => {
     expect(rules).toContain("WebFetch(domain:www.perseus.tufts.edu)");
     expect(rules).toContain("WebFetch(domain:en.wikisource.org)");
     expect(rules.every((r) => r === "WebSearch" || /^WebFetch\(domain:[a-z.-]+\)$/.test(r))).toBe(true);
-  });
-
-  it("refuses paths outside the vault", async () => {
-    const { safeVaultPath } = await import("@/lib/server/paths");
-    expect(() => safeVaultPath("../../etc/passwd")).toThrow();
   });
 });
 

@@ -71,7 +71,7 @@ When the app runs on your own computer you can switch to **Claude Code on this c
 
 ## Data
 
-- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, study events, open Viva sessions).
+- `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, sources in `06_Sources/`, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, study events, open Viva sessions).
 - Back up `DATA_DIR` and you have everything.
 
 ## Checks

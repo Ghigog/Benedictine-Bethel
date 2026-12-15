@@ -20,6 +20,7 @@ export type Lesson = {
   deadline: string | null;
   completed: boolean;
   image: string | null;
+  board: boolean; // the Lab is done on a whiteboard kept beside the lesson (lessons written since the board exists)
   exerciseCount: number;
   vivaPath: string | null;
   verdict: Verdict | null;
@@ -184,6 +185,7 @@ function readLesson(course: string, courseSlug: string, moduleNum: number, modul
     deadline: asDate(data.deadline),
     completed: data.completed === true || String(data.completed).toLowerCase() === "true",
     image: wikiTarget(data.image),
+    board: data.board === true || String(data.board).toLowerCase() === "true",
     exerciseCount,
     vivaPath,
     verdict: vivaPath ? parseVerdict(read(vivaPath)) : null,

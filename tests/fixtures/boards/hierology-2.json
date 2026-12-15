@@ -1,0 +1,91 @@
+{
+ "sections": [
+  {
+   "items": [],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 3,
+   "layers": [
+    {
+     "name": "The walk",
+     "colour": "purple"
+    }
+   ],
+   "circlesKm": [
+    1
+   ],
+   "pins": 5,
+   "kind": "map",
+   "title": "The Audit",
+   "instructions": "Walk (or digitally scout) a 1 km radius around your location and pin 5 Power Points: places of high visual or historical friction. Look for significance, not beauty.",
+   "relief": true
+  },
+  {
+   "items": [],
+   "columns": [
+    "Power Point",
+    "Coordinates",
+    "Micro-Myth"
+   ],
+   "rows": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+   ],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "The Audit",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "table",
+   "title": "The Topographic Grimoire",
+   "instructions": "One row for each Power Point. The coordinates arrive from your pins; the Micro-Myth explains, in an Ancestor's voice and about 100 words, why the point looks the way it does."
+  },
+  {
+   "items": [
+    "Point 1",
+    "Point 2",
+    "Point 3",
+    "Point 4",
+    "Point 5"
+   ],
+   "columns": [],
+   "rows": [],
+   "photos": [],
+   "words": 0,
+   "timer": false,
+   "waitMinutes": 0,
+   "blank": 0,
+   "feed": "",
+   "figure": "",
+   "lat": 0,
+   "lon": 0,
+   "widthKm": 0,
+   "layers": [],
+   "circlesKm": [],
+   "pins": 0,
+   "kind": "photos",
+   "title": "The five points",
+   "instructions": "A photograph of each Power Point."
+  }
+ ]
+}

@@ -1,0 +1,160 @@
+import type { BoardSpec, Section, SectionState, Tag } from "./spec";
+import { clock, words } from "./spec";
+import { niceCoord } from "./geo";
+
+/* Reads the student's work back out of a saved board, section by section, as plain text for the Examiner.
+   Works on the board file's JSON alone, so the server can do it without a browser. */
+
+type El = { id: string; angle?: number; type: string; isDeleted?: boolean; text?: string; originalText?: string; containerId?: string | null; frameId?: string | null; fileId?: string | null; locked?: boolean; x: number; y: number; width: number; height: number; customData?: { bethel?: Tag & { name?: string } }; startBinding?: { elementId: string } | null; endBinding?: { elementId: string } | null };
+export type Scene = { elements?: El[]; files?: Record<string, { mimeType: string; dataURL: string }> };
+
+const tagOf2 = (e?: El) => e?.customData?.bethel;
+const textOf = (e: El) => (e.originalText ?? e.text ?? "").trim();
+
+export function sectionState(scene: Scene, id: string): SectionState {
+  return scene.elements?.find((e) => e.id === id && e.type === "frame" && !e.isDeleted)?.customData?.bethel?.state || {};
+}
+
+export type SectionWork = { section: Section; lines: string[]; photos: string[]; empty: boolean };
+
+/** One entry per section: what the student put there. `photos` are file ids of photographs dropped on its slots. */
+export function readBoard(spec: BoardSpec, scene: Scene): SectionWork[] {
+  const els = (scene.elements || []).filter((e) => !e.isDeleted);
+  const byId = new Map(els.map((e) => [e.id, e]));
+  // text typed into a box is bound to it
+  const inside = new Map<string, string>();
+  // (Bethel's own labels are bound to their boxes too; those are not the student's)
+  for (const e of els) if (e.type === "text" && e.containerId && textOf(e) && !e.customData?.bethel?.own) inside.set(e.containerId, textOf(e));
+  const within = (a: El, b: El) => a.x + a.width / 2 >= b.x && a.x + a.width / 2 <= b.x + b.width && a.y + a.height / 2 >= b.y && a.y + a.height / 2 <= b.y + b.height;
+
+  return spec.sections.map((s) => {
+    const st = sectionState(scene, s.id);
+    const mine = els.filter((e) => e.frameId === s.id);
+    const own = (e: El) => e.customData?.bethel?.own === true;
+    const lines: string[] = [];
+    const photos: string[] = [];
+    const used = new Set<string>();
+    let wrote = false;
+    // what sits in a given place: text typed into it, or loose text and pictures laid over it
+    const at = (key: string): { text: string; images: El[] } => {
+      const box = byId.get(`${s.id}:${key}`);
+      if (!box) return { text: "", images: [] };
+      const over = mine.filter((e) => !own(e) && !used.has(e.id) && e.id !== box.id && e.containerId !== box.id && within(e, box));
+      const loose = over.filter((e) => e.type === "text" && !e.containerId).map(textOf).filter(Boolean);
+      const images = over.filter((e) => e.type === "image" && e.fileId);
+      over.filter((e) => e.type === "text" || e.type === "image").forEach((e) => used.add(e.id));
+      const text = [inside.get(box.id) || "", ...loose].filter(Boolean).join(" / ");
+      if (text || images.length) wrote = true;
+      return { text, images };
+    };
+    const shot = (key: string): string => {
+      const got = at(key).images;
+      got.forEach((e) => photos.push(e.fileId!));
+      return got.length ? "photograph attached" : "no photograph";
+    };
+
+    switch (s.kind) {
+      case "checklist": {
+        s.items.forEach((item, i) => lines.push(`[${st.ticks?.[i] ? "x" : " "}] ${item}`));
+        const note = at("slot:0").text;
+        if (note) lines.push(`Note: ${note}`);
+        break;
+      }
+      case "slots":
+      case "excerpt":
+        s.items.forEach((item, i) => lines.push(`${item}: ${at(`slot:${i}`).text || "(empty)"}`));
+        break;
+      case "prediction": {
+        const t = at("slot:0").text;
+        lines.push(t ? `${t}${st.locked ? ` (locked ${st.locked.slice(0, 16).replace("T", " ")} UTC, before the work began)` : " (never locked, so it may have been written after the result was known)"}` : "(empty)");
+        break;
+      }
+      case "statement": {
+        const t = at("slot:0").text;
+        lines.push(t ? `${t}\n(${words(t)} words${s.words ? `, limit ${s.words}` : ""})` : "(empty)");
+        break;
+      }
+      case "writing": {
+        const t = (st.text || "").trim();
+        lines.push(t ? `${t}\n(${words(t)} words${s.words ? `, limit ${s.words}` : ""})` : "(empty)");
+        break;
+      }
+      case "table": {
+        lines.push(`| ${[s.rows.some(Boolean) ? "" : null, ...s.columns].filter((x) => x !== null).join(" | ")} |`);
+        s.rows.forEach((r, i) => lines.push(`| ${[s.rows.some(Boolean) ? r : null, ...s.columns.map((_, j) => at(`cell:${i}:${j}`).text || "")].filter((x) => x !== null).join(" | ")} |`));
+        break;
+      }
+      case "trials":
+        s.items.forEach((item, i) => {
+          const t = st.timers?.[i];
+          const time = !s.timer ? "" : t?.ms != null ? `stopwatch stopped at ${clock(t.ms)}` : t?.start ? "stopwatch still running" : "stopwatch never started";
+          const shots = s.photos.map((p, j) => `${p}: ${shot(`photo:${i}:${j}`)}`);
+          lines.push(`${item}: ${[time, ...shots, `note: ${at(`note:${i}`).text || "(none)"}`].filter(Boolean).join("; ")}`);
+        });
+        break;
+      case "photos":
+        s.items.forEach((item, j) => lines.push(`${item}: ${shot(`photo:0:${j}`)}`));
+        break;
+      case "map":
+        (st.pins || []).forEach((p, i) => lines.push(`Pin ${i + 1}${p.name ? ` "${p.name}"` : ""}: ${niceCoord(p.lon, p.lat)}`));
+        if (s.pins && !(st.pins || []).length) lines.push("No pin placed.");
+        break;
+      default:
+        break;
+    }
+
+    // whatever else the student wrote, drew or moved inside the frame
+    const rest = mine.filter((e) => !own(e) && !used.has(e.id));
+    const label = (e: El) => inside.get(e.id) || (e.type === "text" ? textOf(e) : "") || e.customData?.bethel?.name || "";
+    if (s.kind === "cards") {
+      const cards = rest.filter((e) => e.type === "rectangle" || e.type === "ellipse" || e.type === "diamond").filter((e) => label(e));
+      // read them in the order they were laid out, left to right and top to bottom
+      cards.sort((a, b) => (Math.abs(a.y - b.y) > 60 ? a.y - b.y : a.x - b.x));
+      if (cards.length) lines.push(`Cards as laid out: ${cards.map((e) => `[${label(e)}]`).join(" ")}`);
+      const joins = rest.filter((e) => e.type === "arrow" && e.startBinding && e.endBinding).map((e) => [byId.get(e.startBinding!.elementId), byId.get(e.endBinding!.elementId), inside.get(e.id)] as const).filter(([a, b]) => a && b && label(a) && label(b));
+      joins.forEach(([a, b, why]) => lines.push(`[${label(a!)}] → [${label(b!)}]${why ? ` (${why})` : ""}`));
+    }
+    if (s.kind === "figure") {
+      const pieces = rest.filter((e) => e.customData?.bethel?.k?.startsWith("piece:") && e.customData.bethel.name);
+      pieces.forEach((e) => {
+        const home = (e.customData!.bethel as { home?: number[] }).home;
+        const angle = (((Math.round((((e as El & { angle?: number }).angle || 0) * 180) / Math.PI) % 360) + 360) % 360);
+        const shifted = !!home && Math.hypot(e.x - home[0], e.y - home[1]) > 8;
+        if (angle || shifted) lines.push(`Piece "${e.customData!.bethel!.name}": ${[shifted ? "moved" : "", angle ? `turned ${angle}° clockwise` : ""].filter(Boolean).join(" and ")}`);
+      });
+      if (pieces.length && !lines.some((l) => l.startsWith("Piece "))) lines.push("No piece has been moved or turned.");
+    }
+    const loose = rest.filter((e) => e.type === "text" && !e.containerId && textOf(e)).map((e) => {
+      const layer = e.customData?.bethel?.layer;
+      return `${s.kind === "map" && layer != null && layer >= 0 && s.layers[layer] ? `[${s.layers[layer].name}] ` : ""}${textOf(e)}`;
+    });
+    if (s.kind !== "cards" && loose.length) lines.push(`Labels and notes written here: ${loose.map((t) => `"${t}"`).join(", ")}`);
+    const marks = rest.filter((e) => ["freedraw", "line", "arrow", "ellipse", "rectangle", "diamond"].includes(e.type) && !e.customData?.bethel?.k?.startsWith("piece:") && !e.customData?.bethel?.k?.startsWith("card:"));
+    if (s.kind === "map" && s.layers.length) {
+      s.layers.forEach((l, i) => {
+        const n = marks.filter((e) => e.customData?.bethel?.layer === i).length;
+        lines.push(`Layer "${l.name}": ${n ? `${n} mark${n === 1 ? "" : "s"} drawn` : "nothing drawn"}`);
+      });
+    } else if (["drawing", "figure", "map", "excerpt"].includes(s.kind) && marks.length) lines.push(`${marks.length} mark${marks.length === 1 ? "" : "s"} drawn (see the picture of the board).`);
+    rest.filter((e) => e.type === "image" && e.fileId && !photos.includes(e.fileId)).forEach((e) => photos.push(e.fileId!));
+
+    // furniture the student may move but did not make: a card or piece counts once it is changed
+    const given = (e: El) => /^(piece|card):/.test(tagOf2(e)?.k || "") || (!!e.containerId && /^(piece|card):/.test(tagOf2(byId.get(e.containerId))?.k || ""));
+    const changed = s.kind === "cards" ? rest.some((e) => given(e) && e.type !== "text" && !!label(e) && !s.items.includes(label(e))) : lines.some((l) => l.startsWith("Piece "));
+    const begun = wrote || changed || photos.length > 0 || rest.some((e) => !given(e)) || !!(st.ticks?.some(Boolean) || st.text?.trim() || st.timers?.some(Boolean) || (st.pins?.length || 0) > s.startPins.length);
+    const empty = !begun;
+    return { section: s, lines, photos, empty };
+  });
+}
+
+/** The whole board as text, for the Examiner. */
+export function boardText(spec: BoardSpec, scene: Scene): string {
+  return readBoard(spec, scene)
+    .map((w, i) => {
+      const head = `<section number="${i + 1}" kind="${w.section.kind}" title="${w.section.title.replace(/"/g, "'")}">`;
+      const asked = (w.section.instructions ? `Asked: ${w.section.instructions}\n` : "") + w.section.given.map((g) => `Shown to the student (${g.from}): ${g.text}\n`).join("");
+      const did = w.section.kind === "instruction" ? "" : `Student's work:\n${w.lines.length ? w.lines.join("\n") : "(nothing)"}\n`;
+      return `${head}\n${asked}${did}</section>`;
+    })
+    .join("\n");
+}

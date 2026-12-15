@@ -102,6 +102,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
         reflections={lessonReflections(lesson).map((x) => ({ ...x, date: niceDate(x.date) }))}
         nextLesson={nextLesson ? { id: nextLesson.id, title: nextLesson.title } : null}
         vivaDone={!!lesson.vivaPath}
+        board={lesson.board}
       />
     </Room>
   );

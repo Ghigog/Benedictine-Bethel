@@ -1,0 +1,111 @@
+import fs from "node:fs";
+import path from "node:path";
+import { safeVaultPath } from "./paths";
+import type { Lesson } from "./vault";
+import { type BoardSpec, normaliseSpec } from "../board/spec";
+import { boardText, readBoard as readWork, type Scene } from "../board/extract";
+
+/* A lesson's Lab board: one Excalidraw scene, kept in the vault beside the lesson file as
+   "Lesson N - Title.excalidraw". It exports with the vault and opens in Excalidraw anywhere. */
+
+export const BOARD_MAX_BYTES = 25 * 1024 * 1024; // pasted images live inside the file
+
+export function boardPath(lesson: Pick<Lesson, "path">): string {
+  return lesson.path.replace(/\.md$/i, "") + ".excalidraw";
+}
+
+export function emptyBoard(): string {
+  return JSON.stringify({ type: "excalidraw", version: 2, source: "bethel", elements: [], appState: {}, files: {} });
+}
+
+/** The saved scene as JSON text, or null when nothing has been drawn yet. */
+export function readBoard(lesson: Pick<Lesson, "path">): string | null {
+  const full = safeVaultPath(boardPath(lesson));
+  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : null;
+}
+
+/** Check that the text is an Excalidraw scene and save it whole. Throws with a message fit to show. */
+export function writeBoard(lesson: Pick<Lesson, "path">, text: string) {
+  if (Buffer.byteLength(text, "utf8") > BOARD_MAX_BYTES) throw new Error("This board is too large to save (over 25 MB). Remove or shrink some images.");
+  let scene: { type?: unknown; elements?: unknown; files?: unknown };
+  try {
+    scene = JSON.parse(text);
+  } catch {
+    throw new Error("That is not a board file.");
+  }
+  if (!scene || typeof scene !== "object" || scene.type !== "excalidraw" || !Array.isArray(scene.elements)) throw new Error("That is not a board file.");
+  const full = safeVaultPath(boardPath(lesson));
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  // write beside, then swap: a save cut short never leaves half a board
+  const tmp = `${full}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text, "utf8");
+  fs.renameSync(tmp, full);
+}
+
+/* ---------- the plan: which sections the board has ---------- */
+
+/** Written once, when the lesson is generated: "Lesson N - Title.lab.json", beside the lesson. */
+export function specPath(lesson: Pick<Lesson, "path">): string {
+  return lesson.path.replace(/\.md$/i, "") + ".lab.json";
+}
+
+export function readSpec(lesson: Pick<Lesson, "path">): BoardSpec | null {
+  const full = safeVaultPath(specPath(lesson));
+  if (!fs.existsSync(full)) return null;
+  try {
+    const spec = normaliseSpec(JSON.parse(fs.readFileSync(full, "utf8")));
+    return spec.sections.length ? spec : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSpec(path_: string, spec: BoardSpec) {
+  const full = safeVaultPath(path_.replace(/\.md$/i, "") + ".lab.json");
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, JSON.stringify(spec, null, 2), "utf8");
+}
+
+/* ---------- a picture of the board, for the Examiner ---------- */
+
+export function picturePath(lesson: Pick<Lesson, "path">): string {
+  return lesson.path.replace(/\.md$/i, "") + ".board.png";
+}
+
+export function writePicture(lesson: Pick<Lesson, "path">, png: Buffer) {
+  if (png.length > 12 * 1024 * 1024) throw new Error("That picture is too large.");
+  if (png.subarray(1, 4).toString("latin1") !== "PNG") throw new Error("That is not a PNG picture.");
+  fs.writeFileSync(safeVaultPath(picturePath(lesson)), png);
+}
+
+export type LabEvidence = { text: string; images: { name: string; type: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; data: string }[] };
+
+/** Everything the student did on the board, for the Viva: the written work section by section, a picture of the
+ *  whole board, and the photographs dropped on it. Null when the lesson has no board or nothing is on it. */
+export function labEvidence(lesson: Pick<Lesson, "path">): LabEvidence | null {
+  const raw = readBoard(lesson);
+  if (!raw) return null;
+  let scene: Scene;
+  try {
+    scene = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const spec = readSpec(lesson) || { version: 1 as const, sections: [] };
+  const images: LabEvidence["images"] = [];
+  const pic = safeVaultPath(picturePath(lesson));
+  if (fs.existsSync(pic)) images.push({ name: "The whole board", type: "image/png", data: fs.readFileSync(pic).toString("base64") });
+  const work = readWork(spec, scene);
+  let budget = 8;
+  for (const w of work)
+    for (const id of w.photos) {
+      const f = scene.files?.[id];
+      const m = f?.dataURL.match(/^data:(image\/(?:png|jpeg|gif|webp));base64,(.+)$/);
+      if (!m || budget-- <= 0) continue;
+      images.push({ name: `Photograph in "${w.section.title}"`, type: m[1] as LabEvidence["images"][number]["type"], data: m[2] });
+    }
+  const loose = (scene.elements || []).filter((e) => !e.isDeleted && e.type === "text" && !e.frameId && !e.containerId && (e.originalText ?? e.text ?? "").trim()).map((e) => (e.originalText ?? e.text ?? "").trim());
+  const text = [spec.sections.length ? boardText(spec, scene) : "", loose.length ? `<written_outside_the_sections>\n${loose.join("\n")}\n</written_outside_the_sections>` : ""].filter(Boolean).join("\n");
+  if (!text && !images.length) return null;
+  return { text, images };
+}

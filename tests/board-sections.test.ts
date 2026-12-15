@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { clock, KINDS, normaliseSpec, SPEC_SCHEMA } from "@/lib/board/spec";
+import { layout, openingView, WIDE } from "@/lib/board/layout";
+import { boardText, readBoard } from "@/lib/board/extract";
+import { between, distanceKm, fromWorld, kmPerPx, project, toWorld, unproject, zoomFor } from "@/lib/board/geo";
+
+/* Board plans written by hand from the Lab protocols in the vault: Alchemy I.1 (a bench experiment), Hierology I.2
+   (a field walk), Civilization I.2 (a thought experiment and an essay) and Civilization II.1 (the layered map). */
+const plan = (name: string) => normaliseSpec(JSON.parse(fs.readFileSync(path.resolve(__dirname, "fixtures/boards", `${name}.json`), "utf8")));
+const NAMES = ["alchemy-1", "hierology-2", "civilization-i-2", "civilization-ii-1"];
+
+describe("a board plan", () => {
+  it("keeps what the generator wrote for each kind of Lab, and uses every kind of section between them", () => {
+    const seen = new Set(NAMES.flatMap((n) => plan(n).sections.map((s) => s.kind)));
+    expect([...seen].sort()).toEqual([...KINDS].sort());
+    expect(SPEC_SCHEMA.properties.sections.items.properties.kind.enum).toEqual([...KINDS]);
+  });
+
+  it("is made safe: unknown kinds and empty sections go, sizes are bounded, layers get real pencil colours", () => {
+    const spec = normaliseSpec({ sections: [{ kind: "hologram", title: "x" }, { kind: "table", title: "t", columns: ["only one"] }, { kind: "checklist", title: "c", items: [] }, { kind: "map", title: "m", lat: 999, lon: 45, widthKm: -3, layers: [{ name: "Water", colour: "Blue" }, { name: "Also water", colour: "blue" }, { name: "Odd", colour: "teal" }], pins: 99 }, { kind: "statement", title: "", words: 1e9 }, null, "text"] });
+    expect(spec.sections.map((s) => s.kind)).toEqual(["map", "statement"]);
+    const map = spec.sections[0];
+    expect([map.lat, map.widthKm, map.pins]).toEqual([85, 0.5, 12]);
+    expect(map.layers.map((l) => l.colour)).toEqual(["#1971c2", "#1e1e1e", "#8a5a2b"]); // no two layers share a pencil
+    expect(spec.sections[1].title).toBe("Statement");
+    expect(spec.sections[1].words).toBe(5000);
+    expect(normaliseSpec("nonsense").sections).toEqual([]);
+  });
+
+  it("points a fed table at its source by id", () => {
+    const a = plan("alchemy-1");
+    expect(a.sections.find((s) => s.kind === "table")!.feed).toBe(a.sections.find((s) => s.kind === "trials")!.id);
+    expect(normaliseSpec({ sections: [{ kind: "table", title: "t", columns: ["a", "b"], feed: "No such section" }] }).sections[0].feed).toBe("");
+  });
+});
+
+describe("laying a board out", () => {
+  it.each(NAMES)("%s: one frame per section, nothing overlapping, every element inside its frame and uniquely named", (name) => {
+    const spec = plan(name);
+    const els = layout(spec);
+    expect(new Set(els.map((e) => e.id)).size).toBe(els.length);
+    const frames = els.filter((e) => e.type === "frame") as unknown as { id: string; x: number; y: number; width: number; height: number; children: string[] }[];
+    expect(frames.map((f) => f.id)).toEqual(spec.sections.map((s) => s.id));
+    for (const a of frames) for (const b of frames) if (a.id < b.id) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+    const byId = new Map(els.map((e) => [e.id, e as unknown as { x: number; y: number; width?: number; height?: number }]));
+    for (const f of frames)
+      for (const id of f.children) {
+        const e = byId.get(id)!;
+        expect(e.x >= f.x - 1 && e.y >= f.y - 1 && e.x + (e.width || 0) <= f.x + f.width + 1, `${id} sits inside ${f.id}`).toBe(true);
+        if (e.height) expect(e.y + e.height <= f.y + f.height + 1, `${id} sits inside ${f.id}`).toBe(true);
+      }
+  });
+
+  it("gives a table a cell for every row and column, and a trial a stopwatch, photo slots and a note", () => {
+    const ids = new Set(layout(plan("alchemy-1")).map((e) => e.id));
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) expect(ids.has(`s4:cell:${r}:${c}`)).toBe(true);
+    for (let i = 0; i < 4; i++) for (const k of [`time:${i}`, `photo:${i}:0`, `photo:${i}:1`, `note:${i}`]) expect(ids.has(`s3:${k}`)).toBe(true);
+  });
+
+  it("opens a map wide enough to show the ground the plan asks for", () => {
+    const s = plan("civilization-ii-1").sections.find((x) => x.kind === "map")!;
+    const v = openingView(s);
+    expect(kmPerPx(s.lat, v.z) * (WIDE - 32)).toBeCloseTo(s.widthKm, 0);
+  });
+});
+
+describe("the map's arithmetic", () => {
+  const box = { x: 100, y: 200, width: 1000, height: 660 };
+  it("turns places into points on the board and back", () => {
+    const view = { lon: 45.64, lat: 31.32, z: 9 };
+    const p = project(view, box, 45.9, 31.1);
+    const back = unproject(view, box, p.x, p.y);
+    expect(back.lon).toBeCloseTo(45.9, 9);
+    expect(back.lat).toBeCloseTo(31.1, 9);
+    expect(project(view, box, view.lon, view.lat)).toEqual({ x: 600, y: 530 });
+    expect(fromWorld(toWorld(10, 50).x, toWorld(10, 50).y).lat).toBeCloseTo(50, 9);
+  });
+  it("keeps a mark on its ground when the map moves and zooms", () => {
+    const from = { lon: 45.64, lat: 31.32, z: 9 };
+    const to = { lon: 45.2, lat: 31.6, z: 11.3 };
+    const t = between(from, to, box);
+    for (const [lon, lat] of [[45.64, 31.32], [45.7, 31.25], [44.9, 31.9]]) {
+      const a = project(from, box, lon, lat);
+      const b = project(to, box, lon, lat);
+      expect(a.x * t.k + t.tx).toBeCloseTo(b.x, 6);
+      expect(a.y * t.k + t.ty).toBeCloseTo(b.y, 6);
+    }
+  });
+  it("measures true distances: a 5 km circle is 5 km, and the area the lesson quotes follows", () => {
+    const z = zoomFor(20, 1000, 31.32);
+    const r = 5 / kmPerPx(31.32, z); // the compass radius in board pixels
+    const view = { lon: 45.64, lat: 31.32, z };
+    const c = project(view, box, 45.64, 31.32);
+    expect(distanceKm({ lon: 45.64, lat: 31.32 }, unproject(view, box, c.x + r, c.y))).toBeCloseTo(5, 1);
+    expect(Math.PI * 5 * 5).toBeCloseTo(78.5, 1);
+    expect(distanceKm({ lon: 0, lat: 0 }, { lon: 1, lat: 0 })).toBeCloseTo(111.2, 0);
+  });
+});
+
+describe("reading a board back for the Examiner", () => {
+  const spec = plan("alchemy-1");
+  const frame = (id: string, state = {}) => ({ id, type: "frame", x: 0, y: 0, width: 2000, height: 2000, customData: { bethel: { s: id, own: true, state } } });
+  const box = (id: string, s: string, x: number, y: number) => ({ id, type: "rectangle", x, y, width: 200, height: 60, frameId: s, customData: { bethel: { s, k: id.split(":").slice(1).join(":"), own: true } } });
+  const typed = (id: string, into: string, s: string, text: string) => ({ id, type: "text", x: 0, y: 0, width: 10, height: 10, text, originalText: text, containerId: into, frameId: s });
+
+  it("says a new board is empty", () => {
+    const work = readBoard(spec, { elements: spec.sections.map((s) => frame(s.id)) });
+    expect(work.every((w) => w.empty)).toBe(true);
+    expect(boardText(spec, { elements: [] })).toContain("(empty)");
+  });
+
+  it("reports ticks, a locked prediction, stopwatch times, photographs, table cells and loose notes, each under its section", () => {
+    const elements = [
+      frame("s1", { ticks: [true, false, true] }),
+      frame("s2", { locked: "2026-12-15T10:00:00.000Z" }),
+      box("s2:slot:0", "s2", 0, 0),
+      typed("t1", "s2:slot:0", "s2", "The yolk jar, because lecithin grips both."),
+      frame("s3", { timers: [{ ms: 47000 }, { start: 1 }, null, null] }),
+      box("s3:photo:0:0", "s3", 0, 100),
+      { id: "img", type: "image", x: 20, y: 110, width: 100, height: 40, frameId: "s3", fileId: "f1", customData: { bethel: { s: "s3", k: "photo:0:0:shot" } } },
+      box("s3:note:0", "s3", 0, 300),
+      { id: "loose", type: "text", x: 10, y: 310, width: 50, height: 20, text: "Two layers again", frameId: "s3" },
+      frame("s4"),
+      box("s4:cell:0:0", "s4", 0, 0),
+      typed("t2", "s4:cell:0:0", "s4", "0:47"),
+      frame("s5"),
+      { id: "d1", type: "freedraw", x: 0, y: 0, width: 50, height: 50, frameId: "s5" },
+      { id: "gone", type: "text", x: 0, y: 0, width: 5, height: 5, text: "deleted", frameId: "s5", isDeleted: true },
+      frame("s6"),
+    ];
+    const text = boardText(spec, { elements });
+    expect(text).toContain("[x] 4 small clear glasses or jars");
+    expect(text).toContain("[ ] 200 ml water and 80 ml vegetable oil");
+    expect(text).toMatch(/The yolk jar, because lecithin grips both\. \(locked 2026-12-15 10:00 UTC, before the work began\)/);
+    expect(text).toContain("Jar 1 · Control, shaken: stopwatch stopped at 0:47; before: photograph attached; after 1 h: no photograph; note: Two layers again");
+    expect(text).toContain("Jar 2 · Blender only: stopwatch still running");
+    expect(text).toContain("| Jar 1 · Control | 0:47 |  |  |");
+    expect(text).toContain("1 mark drawn");
+    expect(text).not.toContain("deleted");
+    const work = readBoard(spec, { elements });
+    expect(work.map((w) => w.empty)).toEqual([false, false, false, false, false, true]);
+    expect(work[2].photos).toEqual(["f1"]);
+  });
+
+  it("warns the Examiner when a prediction was never locked", () => {
+    const elements = [frame("s2"), box("s2:slot:0", "s2", 0, 0), typed("t", "s2:slot:0", "s2", "Jar 4")];
+    expect(boardText(spec, { elements })).toContain("never locked");
+  });
+
+  it("reads pins, layers, cards in the order they were laid, and pieces that were turned", () => {
+    const m = plan("civilization-ii-1");
+    const id = m.sections.find((s) => s.kind === "map")!.id;
+    const text = boardText(m, { elements: [frame(id, { pins: [{ lon: 45.64, lat: 31.32, name: "Uruk" }] }), { id: "a", type: "freedraw", x: 0, y: 0, width: 9, height: 9, frameId: id, customData: { bethel: { s: id, layer: 0 } } }, { id: "b", type: "text", x: 0, y: 0, width: 9, height: 9, text: "canal", frameId: id, customData: { bethel: { s: id, layer: 0 } } }] });
+    expect(text).toContain('Pin 1 "Uruk": 31.3200°N, 45.6400°E');
+    expect(text).toContain('Layer "Water regime": 1 mark drawn');
+    expect(text).toContain('Layer "Soils": nothing drawn');
+    expect(text).toContain('"[Water regime] canal"');
+
+    const c = plan("civilization-i-2");
+    const card = (n: string, x: number, label: string) => [{ id: n, type: "rectangle", x, y: 0, width: 100, height: 60, frameId: "s3", customData: { bethel: { s: "s3", k: `card:${n}` } } }, typed(`${n}t`, n, "s3", label)];
+    const els = [frame("s1"), { id: "s1:piece:1", type: "line", x: 5, y: 5, width: 50, height: 90, angle: Math.PI / 2, frameId: "s1", customData: { bethel: { s: "s1", k: "piece:1", name: "The Americas", home: [5, 5] } } }, frame("s3"), ...card("y", 300, "Food surplus"), ...card("x", 0, "East-west Americas"), { id: "arrow", type: "arrow", x: 0, y: 0, width: 1, height: 1, frameId: "s3", startBinding: { elementId: "x" }, endBinding: { elementId: "y" } }, frame("s4", { text: "Turn the map and the corn walks west." })];
+    const out = boardText(c, { elements: els });
+    expect(out).toContain('Piece "The Americas": turned 90° clockwise');
+    expect(out).toContain("Cards as laid out: [East-west Americas] [Food surplus]");
+    expect(out).toContain("[East-west Americas] → [Food surplus]");
+    expect(out).toContain("Turn the map and the corn walks west.\n(8 words, limit 200)");
+  });
+
+  it("formats a stopwatch", () => {
+    expect([clock(47000), clock(370000), clock(3725000)]).toEqual(["0:47", "6:10", "1:02:05"]);
+  });
+});

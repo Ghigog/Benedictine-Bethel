@@ -1,3 +1,4 @@
+import { dossierNames } from "./dossier";
 import { generateJSON, sourceBlocks, streamMarkdown } from "./claude";
 import { exampleLessonFile, exampleVivaFile, Phase, systemPrompt } from "./prompts";
 import { parseDoc } from "./frontmatter";
@@ -8,6 +9,8 @@ import { allLessons, Course, fileExists, getCourse, getLesson, listCourses, list
 import { COURSES } from "./paths";
 import { allEvents, record } from "./events";
 import { examinerRecord, recordBlock, recordIsEmpty } from "./memory";
+import { normaliseSpec, SPEC_SCHEMA } from "../board/spec";
+import { writeSpec } from "./board";
 
 const SYSTEM = (phase: Phase) => systemPrompt(phase);
 
@@ -151,6 +154,8 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     ...(remember ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its depth and richness, not its content. It was written before two changes, so follow the instructions over it where they differ: it has a Scholar's Library section (new lessons have none: the books are quoted as evidence inside the sections), and its sections are not yet written as Point, Evidence, Explain">\n${ex.main}\n</example_lesson>` },
   ];
+  // what earlier Labs of this course keep in the student's Dossier, and what this module's Labs add as they are planned
+  const kept = dossierNames(course);
   let chars = 0;
   const tick = (n: number) => onEvent({ type: "progress", chars: (chars += n) });
 
@@ -165,7 +170,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   });
   const L = plan.lessons;
   if (!L.length) throw new Error("Claude didn't plan any lessons. Try again.");
-  const steps = 1 + L.length * 2;
+  const steps = 1 + L.length * 3;
   const mapText = L.map((l, i) => `${i + 1}. ${l.title} (${l.hours} h): ${l.focus}`).join("\n");
 
   // lessons are written into a side folder the course map doesn't read, then moved into place
@@ -176,7 +181,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   const written: string[] = [];
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
-    onEvent({ type: "stage", label: `Writing Lesson ${i + 1}: ${l.title}`, step: 1 + i, steps });
+    onEvent({ type: "stage", label: `Writing Lesson ${i + 1}: ${l.title}`, step: 1 + i * 2, steps });
     const md = await streamMarkdown({
       system: SYSTEM("protocolus"),
       effort: "high",
@@ -190,9 +195,30 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     const body = md.replace(/^```(?:markdown)?\s*\n?|\n?```\s*$/g, "").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
     const title = l.title.replace(/[\\/:*?"<>|#^[\]]/g, "").replace(/^Lesson\s+[IVXLC\d]+\s*[:.\-–]\s*/i, "").trim().slice(0, 90) || `Lesson ${i + 1}`;
     const tags = ["lesson", ...l.tags.map((t) => slugify(t)).filter(Boolean)].slice(0, 6);
-    const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\n---\n\n`;
+    const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\nboard: true\n---\n\n`;
     writeFile(`${staging}/Lesson ${i + 1} - ${title}.md`, fm + body + "\n");
     written.push(`${dir}/Lesson ${i + 1} - ${title}.md`);
+    // the Lab's board: which sections it has. A lesson whose plan fails still has a board, a blank one.
+    onEvent({ type: "stage", label: `Laying out the Lab board for Lesson ${i + 1}`, step: 2 + i * 2, steps });
+    try {
+      const plan = await generateJSON<{ sections: unknown[] }>({
+        system: SYSTEM("protocolus"),
+        effort: "medium",
+        maxTokens: 12000,
+        schema: SPEC_SCHEMA as unknown as Record<string, unknown>,
+        onProgress: () => tick(1),
+        content: [
+          { type: "text", text: `<lesson>\n${body}\n</lesson>` },
+          ...(kept.length ? [{ type: "text" as const, text: `<dossier note="names under which earlier Labs of this course keep the student's work; a section may bring one in by setting bring to its exact name">\n${kept.map((k) => `- ${k}`).join("\n")}\n</dossier>` }] : []),
+          { type: "text", text: `Pass 3. Give the board plan for this lesson's Lab Protocol now.` },
+        ],
+      });
+      const spec = normaliseSpec(plan);
+      for (const s of spec.sections) if (s.keep && !kept.includes(s.keep)) kept.push(s.keep);
+      if (spec.sections.length) writeSpec(`${staging}/Lesson ${i + 1} - ${title}.md`, spec);
+    } catch {
+      /* no plan: the board opens blank, and the lesson is still whole */
+    }
   }
   if (fileExists(dir)) {
     // the module folder already holds other files (a reading list, say): move the lessons in beside them
@@ -204,7 +230,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
   const fresh = getCourse(slug)!.modules.find((m) => m.number === moduleNumber)!;
   for (let i = 0; i < fresh.lessons.length; i++) {
     const lesson = fresh.lessons[i];
-    onEvent({ type: "stage", label: `Writing Exercise I for Lesson ${i + 1}`, step: 1 + L.length + i, steps });
+    onEvent({ type: "stage", label: `Writing Exercise I for Lesson ${i + 1}`, step: 1 + L.length * 2 + i, steps });
     await writeExercise(lesson.id, "", (t) => tick(t.length));
   }
   return written;
@@ -226,7 +252,7 @@ export async function writeExercise(lessonId: string, focus: string, onText: (t:
       ...await courseSources(course.name),
       ...(ex?.exercise ? [{ type: "text" as const, text: `<example_exercise note="house style to match, from another lesson">\n${ex.exercise}\n</example_exercise>` }] : []),
       { type: "text", text: `<lesson course="${course.name}">\n${parseDoc(text).body}\n</lesson>` },
-      { type: "text", text: `Write Exercise ${numeral} for this lesson now.${focus ? `\nThe student asks you to focus on: ${focus}` : ""}` },
+      { type: "text", text: `Write Exercise ${numeral} for this lesson now.${lesson.board ? " This lesson has a Lab board." : ""}${focus ? `\nThe student asks you to focus on: ${focus}` : ""}` },
     ],
     onText,
   });

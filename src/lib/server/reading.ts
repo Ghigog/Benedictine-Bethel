@@ -10,14 +10,14 @@ import { Course, fileExists, getCourse, Lesson, Module, readFile, Reference, set
    it at the module's Grand Challenge. No book has to be uploaded, and a source you cannot get
    hold of can be set aside. */
 
-/** One book from a lesson's `## Scholar's Library`, as PROTOCOLUS writes it: title and author, then its utility in italics.
- *  Older lessons have the list at the top; newer ones quote the books beside the points they support and list them at the end. */
+/** One book a lesson draws on. Older lessons list them in a `## Scholar's Library` at the top (title and author, then its
+ *  utility in italics); newer ones have no such section and quote each book as evidence, in a `> [!quote] Author, *Title*` callout. */
 export type LibraryBook = { book: string; utility: string };
 
 /** The books a lesson's Scholar's Library names. The lesson file is read, never changed. */
 export function scholarsLibrary(md: string): LibraryBook[] {
-  const sec = md.match(/^##\s+Scholar[’']s Library\s*$([\s\S]*?)(?=^---\s*$|^#{1,2}\s|(?![\s\S]))/m);
-  if (!sec) return [];
+  const sec = md.match(/^##\s+Scholar[’']s Library\s*$([\s\S]*?)(?=^---\s*$|^#{1,2}\s)/m);
+  if (!sec) return quotedBooks(md);
   const out: LibraryBook[] = [];
   for (const line of sec[1].split(/\r?\n/)) {
     const top = line.match(/^[-*]\s+(.+?)\s*$/);
@@ -28,7 +28,23 @@ export function scholarsLibrary(md: string): LibraryBook[] {
   return out;
 }
 
-/** Each lesson of a module with the books its Scholar's Library names. */
+/** The books a lesson quotes as evidence, once each, in the order it first quotes them. Only the lesson
+ *  itself is read: exercises EXERCITIUM appends after it are left out. */
+function quotedBooks(md: string): LibraryBook[] {
+  const out: LibraryBook[] = [];
+  const seen = new Set<string>();
+  for (const line of splitExercises(md).main.split(/\r?\n/)) {
+    const m = line.match(/^>\s*\[!quote\][-+]?\s+(.+?),\s*[*_]([^*_]+)[*_]\s*$/i);
+    if (!m) continue;
+    const key = m[2].trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ book: `**${m[2].trim()}** by ${m[1].trim()}`, utility: "" });
+  }
+  return out;
+}
+
+/** Each lesson of a module with the books it draws on. */
 export function moduleLibrary(mod: Module): { lesson: Lesson; books: LibraryBook[] }[] {
   return mod.lessons
     .map((lesson) => ({ lesson, books: fileExists(lesson.path) ? scholarsLibrary(parseDoc(readFile(lesson.path)).body) : [] }))

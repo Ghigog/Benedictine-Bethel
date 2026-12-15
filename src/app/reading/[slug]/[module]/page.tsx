@@ -20,7 +20,7 @@ export default async function ReadingPage({ params, searchParams }: { params: Pr
   const read = mod.references.filter((r) => r.state === "read").length;
   // come from a lesson? the way back goes to it
   const lesson = from ? mod.lessons.find((l) => l.id === from) : null;
-  // the books each lesson's Scholar's Library names, as PROTOCOLUS wrote them
+  // the books each lesson draws on: its Scholar's Library (older lessons) or the books it quotes as evidence
   const library = moduleLibrary(mod);
   return (
     <Room
@@ -52,7 +52,7 @@ export default async function ReadingPage({ params, searchParams }: { params: Pr
       )}
       {library.length > 0 && (
         <div className="stack" style={{ gap: 6 }}>
-          <div className="kicker">From the lessons' Scholar's Library</div>
+          <div className="kicker">Books the lessons draw on</div>
           {library.map(({ lesson: l, books }) => (
             <div key={l.id} className="panel pad stack" style={{ gap: 4 }}>
               <Link href={`/lesson/${l.id}`} className="lbl">Lesson {l.number} · {l.title}</Link>

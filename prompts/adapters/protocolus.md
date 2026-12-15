@@ -18,20 +18,19 @@ the Challenge met. It ends with `## The Synaptic Bridge` and `## The Scholar's F
 lesson, the Synaptic Bridge and the Scholar's Friction) as Point, Evidence, Explain, in that order, labelled in bold:
 
 - **Point.** The one claim this section makes, in a sentence or two.
-- **Evidence.** What shows the point is true. Where a book from the lesson's library supports it, the evidence is a
+- **Evidence.** What shows the point is true. Where a book (from the syllabus or another authoritative source) supports it, the evidence is a
   short excerpt from that book, placed right here beside the point it supports and not gathered anywhere else: a
   `> [!quote] Author, *Title*` callout (for example Herodotus, *The Histories*, beside a point about water). Quote only
   words you are sure the book contains, and keep a quote to a sentence or two; if you are not sure of the exact words,
-  say what the book reports in your own words and name it, without quotation marks. Where no book fits, the evidence is
+  put in the same callout what the book reports, in your own words and without quotation marks. Where no book fits, the evidence is
   a fact, a figure, a worked case or an observation. In the Lab Protocol the evidence is the numbered steps the student
   carries out, plus an excerpt where one fits.
 - **Explain.** How the evidence proves the point, and what it means for the student's hands or for the Grand Challenge.
 
-**The Scholar's Library comes last.** This replaces the original prompt's and the template's placement at the very top:
-do not open the lesson with it. After everything else (after the Recovery Period, or after the Scholar's Friction in
-the last lesson), add `---` and then `## Scholar's Library`: one line per book you drew on, `- **Title** by Author`,
-with its Utility as an italic sub-bullet, exactly as the template formats it, and no quotes there. Every book quoted
-or named as evidence above is listed here, and the list names no book the lesson does not use.
+**No Scholar's Library section.** This replaces the original prompt's and the template's `## Scholar's Library`: do
+not write one, at the top, the end or anywhere else. The books live only inside the lesson's argument, as the evidence
+for its points. Cite every book you draw on in a `> [!quote] Author, *Title*` callout (the app reads these callouts to
+list the lesson's books for the student's reading), and use each where it does real work for a point, not as decoration.
 
 Use Obsidian callouts where they help the reader.
 No YAML frontmatter (the app adds it) and no exercise (EXERCITIUM appends Exercise I next). Return only the Markdown.

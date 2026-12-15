@@ -4,7 +4,7 @@ import { Room } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { ReadingList } from "@/components/ReadingList";
 import { getCourse } from "@/lib/server/vault";
-import { moduleLibrary, READING_PROMPT, readingNotes } from "@/lib/server/reading";
+import { moduleBooks, READING_PROMPT, readingNotes } from "@/lib/server/reading";
 import { renderMarkdown } from "@/lib/markdown";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +20,8 @@ export default async function ReadingPage({ params, searchParams }: { params: Pr
   const read = mod.references.filter((r) => r.state === "read").length;
   // come from a lesson? the way back goes to it
   const lesson = from ? mod.lessons.find((l) => l.id === from) : null;
-  // the books each lesson draws on: its Scholar's Library (older lessons) or the books it quotes as evidence
-  const library = moduleLibrary(mod);
+  // the books the lessons draw on (an older lesson's Scholar's Library, or the books a newer one quotes), once each
+  const library = moduleBooks(mod);
   return (
     <Room
       name="The Reading Room"
@@ -53,19 +53,21 @@ export default async function ReadingPage({ params, searchParams }: { params: Pr
       {library.length > 0 && (
         <div className="stack" style={{ gap: 6 }}>
           <div className="kicker">Books the lessons draw on</div>
-          {library.map(({ lesson: l, books }) => (
-            <div key={l.id} className="panel pad stack" style={{ gap: 4 }}>
-              <Link href={`/lesson/${l.id}`} className="lbl">Lesson {l.number} · {l.title}</Link>
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {books.map((b, i) => (
-                  <li key={i}>
-                    <span dangerouslySetInnerHTML={{ __html: renderMarkdown(b.book).replace(/^<p>|<\/p>\s*$/g, "") }} />
-                    {b.utility && <div className="lbl" dangerouslySetInnerHTML={{ __html: renderMarkdown(b.utility).replace(/^<p>|<\/p>\s*$/g, "") }} />}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className="panel pad">
+            <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 4 }}>
+              {library.map((b) => (
+                <li key={b.key}>
+                  <b>{b.title}</b>{b.author ? ` by ${b.author}` : ""}
+                  <span className="lbl">
+                    {" · "}
+                    {b.lessons.map((l, i) => (
+                      <span key={l.id}>{i ? ", " : ""}<Link href={`/lesson/${l.id}`}>Lesson {l.number}</Link></span>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
       {lesson && <Link className="btn" href={`/lesson/${lesson.id}`}>Back to {lesson.title}</Link>}

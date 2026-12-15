@@ -6,7 +6,7 @@ import { Room, CourseCover } from "@/components/Room";
 import { Shelf } from "../Shelf";
 import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
-import { moduleIntroduction, moduleLibrary } from "@/lib/server/reading";
+import { moduleBooks, moduleIntroduction, uniqueBooks } from "@/lib/server/reading";
 import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
 import { CourseHead } from "@/components/Pause";
 import { currentPlan } from "@/lib/server/plan";
@@ -49,14 +49,15 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const finish = plan.finish[`course:${course.slug}`];
   const cap = capstoneState(course, events);
   const reading = readingSummary(course);
-  // Lectio: each module's References, with the books its lessons' Scholar's Library names
+  // Lectio: each module's References (the reading that is counted), one title per book, and how many
+  // more books its lessons quote; those are listed in full on the module's reading page
   const lectio = course.modules
     .map((m) => {
-      const refs = m.references.map((r) => r.text.replace(/[*_`]/g, ""));
-      const books = moduleLibrary(m).flatMap((x) => x.books.map((b) => b.book.replace(/[*_`]/g, "")));
-      return { m, titles: [...new Set([...refs, ...books])] };
+      const refs = uniqueBooks(m.references.map((r) => r.text));
+      const more = moduleBooks(m).filter((b) => !refs.some((r) => r.key === b.key)).length;
+      return { m, titles: refs.map((r) => r.title), more };
     })
-    .filter((x) => x.titles.length);
+    .filter((x) => x.titles.length || x.more);
   const standing = courseStanding();
   const laid = standing.laid.some((c) => c.slug === course.slug);
   const finished = standing.finished.some((c) => c.slug === course.slug);
@@ -184,12 +185,14 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
               {reading.total > 0 && <span className="pill">{reading.read} of {reading.total} read</span>}
             </div>
             <p className="lbl" style={{ margin: 0 }}>Each module's reading, always open. Read ahead, or come back to it at any time.</p>
-            {lectio.map(({ m, titles }) => (
+            {lectio.map(({ m, titles, more }) => (
               <Link key={m.number} href={`/reading/${course.slug}/${m.number}`} className="lrow">
                 <span className="stn" style={{ width: 22, height: 22, fontSize: 11 }}>{m.numeral}</span>
                 <span className="grow" style={{ minWidth: 0 }}>
                   <b style={{ fontSize: 15 }}>{m.title}</b>
-                  <span className="lbl" style={{ display: "block" }}>{titles.join(" · ")}</span>
+                  <span className="lbl" style={{ display: "block" }}>
+                    {[titles.join(" · "), more ? `${titles.length ? "and " : ""}${more} more ${more === 1 ? "book" : "books"} quoted in the lessons` : ""].filter(Boolean).join(", ")}
+                  </span>
                 </span>
                 {m.references.length > 0 && <span className="pill">{m.references.filter((r) => r.state === "read").length}/{m.references.length}</span>}
               </Link>

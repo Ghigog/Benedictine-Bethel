@@ -72,7 +72,7 @@ When the app runs on your own computer you can switch to **Claude Code on this c
 ## Data
 
 - `DATA_DIR` (default `./data`) holds `vault/` (your Markdown, sources in `06_Sources/`, Viva evidence in `07_Evidence/`) and `app.db` (SQLite: settings, study events, open Viva sessions).
-- Back up `DATA_DIR` and you have everything. The **Export vault (.zip)** button (Settings, Archive) does this from the browser: the vault as `University/`, and a copy of `app.db` (your progress, with the API key taken out) as `Bethel data/app.db`.
+- Back up `DATA_DIR` and you have everything. The **Export vault (.zip)** button in Settings does this from the browser: the vault as `University/`, and a copy of `app.db` (your progress, with the API key taken out) as `Bethel data/app.db`.
 
 ## Checks
 

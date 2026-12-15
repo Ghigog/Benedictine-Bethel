@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { coverPoints, ease } from "@/lib/book";
+import { coverPoints, ease, frameBox } from "@/lib/book";
 
 /* A book seen from above at an angle, open or closed. The spine runs along the back edge:
    to close, the cover rises from behind and swings forward over the page. */
@@ -68,7 +68,7 @@ export function BookIcon({
     <svg
       width={width}
       height={(width * 56) / 88}
-      viewBox="-24 -6 88 56"
+      viewBox={frameBox(t)}
       fill="none"
       stroke="currentColor"
       strokeLinecap="round"

@@ -84,7 +84,7 @@ export async function draftSyllabus(opts: { request: string; material: string; d
 /* ---------- PROTOCOLUS: unlock a module ---------- */
 
 /** Pass 2 may look up passages in free public-domain libraries (see PUBLIC_DOMAIN_LIBRARIES). */
-const LOOKUP_NOTE =
+export const LOOKUP_NOTE =
   "You can search and read a few free libraries of public-domain texts (Perseus, Project Gutenberg, Wikisource and the like). " +
   "Before you write, look up the exact words of the passages you mean to quote from books old enough to be in the public domain, " +
   "and quote those word for word, naming the translation where it is one. Do all your looking up first and only then write the file, " +
@@ -150,10 +150,8 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
   return writeModule(slug, moduleNumber, onEvent);
 }
 
-async function writeModule(slug: string, moduleNumber: number, onEvent: (e: UnlockEvent) => void): Promise<string[]> {
-  const course = getCourse(slug)!;
-  const mod = course.modules.find((m) => m.number === moduleNumber)!;
-  if (mod.lessons.length) throw new Error("This module already has lessons.");
+/** What PROTOCOLUS is shown for every lesson of a module: the syllabus, the Examiner's record and the house example. */
+export async function moduleContext(course: Course, mod: Course["modules"][number]) {
   const syllabus = course.syllabusPath ? readFile(course.syllabusPath) : "";
   const ex = exampleLesson();
   const modName = `Module ${mod.numeral}: ${mod.title}${mod.subtitle ? ` (${mod.subtitle})` : ""}`;
@@ -167,6 +165,37 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     ...(remember ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its depth and richness, not its content. It was written before two changes, so follow the instructions over it where they differ: it has a Scholar's Library section (new lessons have none: the books are quoted as evidence inside the sections), and its sections are not yet written as Point, Evidence, Explain">\n${ex.main}\n</example_lesson>` },
   ];
+  return { context, remember, modName };
+}
+
+/** Pass 3: the Lab board plan for one lesson. Null when Claude gives none; the board then opens blank. */
+export async function planBoard(body: string, kept: string[], onProgress: () => void) {
+  try {
+    const plan = await generateJSON<{ sections: unknown[] }>({
+      system: SYSTEM("protocolus"),
+      effort: "medium",
+      maxTokens: 12000,
+      schema: SPEC_SCHEMA as unknown as Record<string, unknown>,
+      onProgress,
+      content: [
+        { type: "text", text: `<lesson>\n${body}\n</lesson>` },
+        ...(kept.length ? [{ type: "text" as const, text: `<dossier note="names under which earlier Labs of this course keep the student's work; a section may bring one in by setting bring to its exact name">\n${kept.map((k) => `- ${k}`).join("\n")}\n</dossier>` }] : []),
+        { type: "text", text: `Pass 3. Give the board plan for this lesson's Lab Protocol now.` },
+      ],
+    });
+    const spec = normaliseSpec(plan);
+    for (const s of spec.sections) if (s.keep && !kept.includes(s.keep)) kept.push(s.keep);
+    return spec.sections.length ? spec : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeModule(slug: string, moduleNumber: number, onEvent: (e: UnlockEvent) => void): Promise<string[]> {
+  const course = getCourse(slug)!;
+  const mod = course.modules.find((m) => m.number === moduleNumber)!;
+  if (mod.lessons.length) throw new Error("This module already has lessons.");
+  const { context, remember, modName } = await moduleContext(course, mod);
   // what earlier Labs of this course keep in the student's Dossier, and what this module's Labs add as they are planned
   const kept = dossierNames(course);
   let chars = 0;
@@ -214,25 +243,8 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     written.push(`${dir}/Lesson ${i + 1} - ${title}.md`);
     // the Lab's board: which sections it has. A lesson whose plan fails still has a board, a blank one.
     onEvent({ type: "stage", label: `Laying out the Lab board for Lesson ${i + 1}`, step: 2 + i * 2, steps });
-    try {
-      const plan = await generateJSON<{ sections: unknown[] }>({
-        system: SYSTEM("protocolus"),
-        effort: "medium",
-        maxTokens: 12000,
-        schema: SPEC_SCHEMA as unknown as Record<string, unknown>,
-        onProgress: () => tick(1),
-        content: [
-          { type: "text", text: `<lesson>\n${body}\n</lesson>` },
-          ...(kept.length ? [{ type: "text" as const, text: `<dossier note="names under which earlier Labs of this course keep the student's work; a section may bring one in by setting bring to its exact name">\n${kept.map((k) => `- ${k}`).join("\n")}\n</dossier>` }] : []),
-          { type: "text", text: `Pass 3. Give the board plan for this lesson's Lab Protocol now.` },
-        ],
-      });
-      const spec = normaliseSpec(plan);
-      for (const s of spec.sections) if (s.keep && !kept.includes(s.keep)) kept.push(s.keep);
-      if (spec.sections.length) writeSpec(`${staging}/Lesson ${i + 1} - ${title}.md`, spec);
-    } catch {
-      /* no plan: the board opens blank, and the lesson is still whole */
-    }
+    const spec = await planBoard(body, kept, () => tick(1));
+    if (spec) writeSpec(`${staging}/Lesson ${i + 1} - ${title}.md`, spec);
   }
   if (fileExists(dir)) {
     // the module folder already holds other files (a reading list, say): move the lessons in beside them

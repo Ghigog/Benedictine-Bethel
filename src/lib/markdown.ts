@@ -61,7 +61,8 @@ function remarkCallouts() {
       if (!m) return;
       const kind = m[1].toLowerCase();
       const fold = m[2];
-      const titleText = m[3].trim();
+      // a title that goes on in the next inline node (an *italic* book title, say) keeps the space before it
+      const titleText = m[4] ? m[3].trim() : m[3].trimStart();
       // title = rest of the first line; if the text node had no newline, the
       // following inline nodes up to the first newline also belong to the title
       const titleNodes: Node[] = titleText ? [{ type: "text", value: titleText }] : [];

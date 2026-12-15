@@ -203,5 +203,12 @@ describe("scholar's library", () => {
     const md = "# Lesson I\n\n> [!quote] The Cartographer's Directive\n> Follow the water.\n\n### 1. The Theoretical Anchor\n**Point.** Water rules.\n\n**Evidence.**\n> [!quote] Herodotus, *The Histories*\n> Egypt is the gift of the river.\n\n### 2. The Practical Logic\n> [!quote] Herodotus, *The Histories*\n> Again.\n\n> [!quote]- Jared Diamond, _Guns, Germs, and Steel_\n> Grass.";
     expect(scholarsLibrary(md)).toEqual([{ book: "**The Histories** by Herodotus", utility: "" }, { book: "**Guns, Germs, and Steel** by Jared Diamond", utility: "" }]);
     expect(scholarsLibrary(md + "\n\n---\n\n# Exercise I - Flood\n> [!quote] Pliny, *Natural History*\n> x")).toHaveLength(2);
+    expect(scholarsLibrary("> [!quote] James Bond, in *Monastic Archaeology*\n> x\n\n> [!quote] Vitruvius, *The Ten Books on Architecture*, Book VIII\n> y")).toEqual([
+      { book: "**Monastic Archaeology** by James Bond", utility: "" },
+      { book: "**The Ten Books on Architecture** by Vitruvius", utility: "" },
+    ]);
+  });
+  it("keeps the space between a callout title's author and an italic book title", () => {
+    expect(renderMarkdown("> [!quote] Mick Aston, *Monasteries in the Landscape*\n> Text.")).toContain("Mick Aston, <em>Monasteries in the Landscape</em>");
   });
 });

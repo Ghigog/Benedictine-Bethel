@@ -141,7 +141,7 @@ export function readBoard(spec: BoardSpec, scene: Scene): SectionWork[] {
     // furniture the student may move but did not make: a card or piece counts once it is changed
     const given = (e: El) => /^(piece|card):/.test(tagOf2(e)?.k || "") || (!!e.containerId && /^(piece|card):/.test(tagOf2(byId.get(e.containerId))?.k || ""));
     const changed = s.kind === "cards" ? rest.some((e) => given(e) && e.type !== "text" && !!label(e) && !s.items.includes(label(e))) : lines.some((l) => l.startsWith("Piece "));
-    const begun = wrote || changed || photos.length > 0 || rest.some((e) => !given(e)) || !!(st.ticks?.some(Boolean) || st.text?.trim() || st.timers?.some(Boolean) || st.pins?.length);
+    const begun = wrote || changed || photos.length > 0 || rest.some((e) => !given(e)) || !!(st.ticks?.some(Boolean) || st.text?.trim() || st.timers?.some(Boolean) || (st.pins?.length || 0) > s.startPins.length);
     const empty = !begun;
     return { section: s, lines, photos, empty };
   });
@@ -152,7 +152,7 @@ export function boardText(spec: BoardSpec, scene: Scene): string {
   return readBoard(spec, scene)
     .map((w, i) => {
       const head = `<section number="${i + 1}" kind="${w.section.kind}" title="${w.section.title.replace(/"/g, "'")}">`;
-      const asked = w.section.instructions ? `Asked: ${w.section.instructions}\n` : "";
+      const asked = (w.section.instructions ? `Asked: ${w.section.instructions}\n` : "") + w.section.given.map((g) => `Shown to the student (${g.from}): ${g.text}\n`).join("");
       const did = w.section.kind === "instruction" ? "" : `Student's work:\n${w.lines.length ? w.lines.join("\n") : "(nothing)"}\n`;
       return `${head}\n${asked}${did}</section>`;
     })

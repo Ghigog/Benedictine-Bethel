@@ -1,4 +1,4 @@
-import type { BoardSpec, Kind, Section, Tag } from "./spec";
+import { type BoardSpec, type Kind, ownPlace, type Section, type Tag } from "./spec";
 import { fromWorld, kmPerPx, toWorld, zoomFor } from "./geo";
 import world from "./world.json";
 
@@ -200,27 +200,42 @@ function body(c: Ctx) {
 
 /** The opening view of a map section: centred where the plan says, wide enough to show widthKm. */
 export function openingView(s: Section) {
+  if (ownPlace(s)) return { lon: 15, lat: 25, z: 1.2 };
   return { lon: s.lon, lat: s.lat, z: Math.max(0.5, Math.min(17, zoomFor(s.widthKm, WIDE - 2 * PAD, s.lat))) };
 }
 
-export function layout(spec: BoardSpec, measure: Measure = roughMeasure): Sk[] {
+/** The widest a row of sections may be: a narrow one beside a wide one, or three narrow ones. */
+export const ROW = NARROW + GAP + WIDE;
+
+/** Sections are set out like words on a page: left to right in rows, in the order of the plan, so the
+ *  numbers always read 1, 2, 3 across and then down. With `row` 0 (a phone) they go one under another. */
+export function layout(spec: BoardSpec, measure: Measure = roughMeasure, row = ROW): Sk[] {
   const out: Sk[] = [];
-  const cursor = { narrow: TOP, wide: TOP };
-  const onlyWide = spec.sections.every((s) => sectionWidth(s.kind) === WIDE);
+  let x = LEFT;
+  let y = TOP;
+  let rowH = 0;
   spec.sections.forEach((s, n) => {
     const width = sectionWidth(s.kind);
-    const col = width === WIDE ? "wide" : "narrow";
-    const fx = col === "wide" && !onlyWide ? LEFT + NARROW + GAP : LEFT;
-    const fy = cursor[col];
+    if (x > LEFT && x + width > LEFT + row) {
+      y += rowH + GAP;
+      x = LEFT;
+      rowH = 0;
+    }
+    const fx = x;
+    const fy = y;
     const mine: Sk[] = [];
     const c: Ctx = { s, x: fx + PAD, y: fy + PAD, w: width - 2 * PAD, out: mine, measure };
     if (s.instructions) c.y += words(c, "do", s.instructions, { bg: "#fff6dc" }) + 12;
+    s.given.forEach((g, i) => {
+      c.y += words(c, `given:${i}`, `${g.from}\n${g.text}`, { bg: "#e7f1f8", stroke: "#7fb0d0" }) + 12;
+    });
     body(c);
     const height = c.y - fy + PAD;
-    const state = s.kind === "map" ? { view: openingView(s), layer: s.layers.length ? 0 : -1 } : {};
+    const state = s.kind === "map" ? { view: openingView(s), layer: s.layers.length ? 0 : -1, relief: s.relief } : {};
     out.push(...mine);
     out.push({ type: "frame", id: s.id, name: `${n + 1} · ${s.title}`, x: fx, y: fy, width, height, children: mine.map((e) => e.id), locked: true, customData: { bethel: { s: s.id, kind: s.kind, state, own: true } } });
-    cursor[col] += height + GAP;
+    x += width + GAP;
+    rowH = Math.max(rowH, height);
   });
   return out;
 }

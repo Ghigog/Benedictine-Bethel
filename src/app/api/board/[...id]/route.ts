@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import path from "node:path";
 import { getLesson } from "@/lib/server/vault";
-import { boardPath, emptyBoard, readBoard, readSpec, writeBoard, writePicture } from "@/lib/server/board";
+import { boardPath, emptyBoard, readBoard, writeBoard, writePicture } from "@/lib/server/board";
+import { openingSpec } from "@/lib/server/dossier";
 import { fail } from "@/lib/server/http";
 
 /* GET /api/board/<course>/<module>/<n>             { spec, scene }: the Lab's sections and the saved board (null if none yet)
@@ -21,7 +22,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (new URL(req.url).searchParams.get("download")) headers["Content-Disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(boardPath(lesson)))}`;
   const scene = readBoard(lesson);
   if (headers["Content-Disposition"]) return new Response(scene ?? emptyBoard(), { headers });
-  return new Response(`{"spec":${JSON.stringify(readSpec(lesson))},"scene":${scene ?? "null"}}`, { headers });
+  // the plan as it opens today: with what the Dossier and the Examiner's record now hold
+  return new Response(`{"spec":${JSON.stringify(openingSpec(lesson.id))},"scene":${scene ?? "null"}}`, { headers });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string[] }> }) {

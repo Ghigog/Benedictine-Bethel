@@ -92,13 +92,30 @@ export function setBoxText(api: Api, boxId: string, text: string) {
   edit(api, (e) => (e.id === boxId ? newElementWith(e, { boundElements: [...(e.boundElements || []), { type: "text", id }] }) : undefined), [placed]);
 }
 
-/** A section grew (a page of writing got longer): push everything beneath it in its column down by the same amount. */
+/** A section grew (a page of writing got longer): push every row beneath it down by the same amount. */
 export function growSection(api: Api, sid: string, dy: number) {
   if (!dy) return;
   const frame = byId(api, sid);
   if (!frame) return;
-  const below = new Set(live(api).filter((e) => e.type === "frame" && e.id !== sid && Math.abs(e.x - frame.x) < 5 && e.y > frame.y).map((e) => e.id));
+  const below = new Set(live(api).filter((e) => e.type === "frame" && e.id !== sid && e.y >= frame.y + frame.height).map((e) => e.id));
   edit(api, (e) => (e.id === sid ? newElementWith(e, { height: e.height + dy }) : below.has(e.id) || below.has(e.frameId) ? newElementWith(e, { y: e.y + dy }) : undefined));
+}
+
+/** Bring a section to the top of the window at a size that can be read, clear of the drawing tools.
+ *  With `row`, make room for the sections beside it as well (how a board first opens on a wide screen). */
+export function showSection(api: Api, sid: string, row = false) {
+  const f = byId(api, sid);
+  if (!f) return;
+  const a = api.getAppState();
+  const narrow = a.width < 700;
+  const margin = narrow ? 10 : 28;
+  let w = f.width;
+  if (row && !narrow) w = Math.max(...live(api).filter((e) => e.type === "frame" && Math.abs(e.y - f.y) < 5).map((e) => e.x + e.width)) - f.x;
+  const z = Math.max(0.2, Math.min(1, (a.width - 2 * margin) / w));
+  // the tools sit along the top of the board, and a section's name sits just above its frame
+  const top = 112;
+  const spare = Math.max(0, a.width - 2 * margin - w * z) / 2;
+  api.updateScene({ appState: { zoom: { value: z }, scrollX: (margin + spare) / z - f.x, scrollY: top / z - f.y } as unknown as Parameters<Api["updateScene"]>[0]["appState"], captureUpdate: CaptureUpdateAction.NEVER });
 }
 
 /* ---------- photographs ---------- */

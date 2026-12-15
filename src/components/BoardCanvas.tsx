@@ -5,10 +5,10 @@ import { CaptureUpdateAction, Excalidraw, exportToBlob, exportToCanvas, exportTo
 import "@excalidraw/excalidraw/index.css";
 import type { BoardProps } from "./Board";
 import type { BoardSpec, Section } from "@/lib/board/spec";
-import { layout } from "@/lib/board/layout";
+import { layout, ROW } from "@/lib/board/layout";
 import { Guide, type MapActions, type MapMode } from "./board/Guide";
-import { MAP_CREDIT, mapPicture, MapWindow, Z_MAX, Z_MIN } from "./board/MapWindow";
-import { type Api, type El, getState, live, make, mapArea, marksOf, measure, retext, settleTyped, showView, tagNewMarks, tagOf } from "./board/scene";
+import { credit, loadStyle, mapPicture, MapWindow, Z_MAX, Z_MIN } from "./board/MapWindow";
+import { type Api, type El, getState, live, make, mapArea, addPin, marksOf, measure, retext, settleTyped, showSection, showView, tagNewMarks, tagOf } from "./board/scene";
 
 type Initial = NonNullable<React.ComponentProps<typeof Excalidraw>["initialData"]>;
 type Saved = "saved" | "unsaved" | "saving" | "failed";
@@ -18,7 +18,8 @@ const PICTURE_EVERY_MS = 45000;
 
 /** Lay a new board out from its plan: Bethel's furniture, ready for the student. */
 function furnish(spec: BoardSpec): El[] {
-  const sk = layout(spec, (t, size, w) => Math.ceil(measure(t, size, w) * 1.08));
+  // on a phone one section sits under another, so the board reads straight down
+  const sk = layout(spec, (t, size, w) => Math.ceil(measure(t, size, w) * 1.08), window.innerWidth <= 760 ? 0 : ROW);
   const plan = new Map(sk.map((e) => [e.id, e]));
   const frameOf = new Map<string, string>();
   for (const e of sk) if (e.type === "frame") for (const c of e.children as string[]) frameOf.set(c, e.id);
@@ -46,6 +47,10 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
   const [rev, setRev] = useState(0);
   const [mapMode, setMapMode] = useState<MapMode>(null);
   const [guide, setGuide] = useState(true);
+  // on a phone the guide would take half the screen: it starts closed, one press away
+  useEffect(() => {
+    if (window.innerWidth <= 760) setGuide(false);
+  }, []);
   const host = useRef<HTMLDivElement>(null);
   // what the server holds, as a fingerprint of the scene; a change that leaves it alone is not saved again
   const kept = useRef<string | null>(null);
@@ -98,7 +103,10 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
       }
       if (gone) return;
       api.updateScene({ elements: furnish(spec), captureUpdate: CaptureUpdateAction.NEVER });
-      api.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.95 });
+      // what the student carries in from earlier Labs is already on the map
+      for (const s of spec.sections) for (const p of s.startPins) addPin(api, s, p.lon, p.lat, p.name);
+      // open on the first section, at a size that can be read
+      if (spec.sections[0]) showSection(api, spec.sections[0].id, true);
     })();
     return () => {
       gone = true;
@@ -133,9 +141,10 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
       g.fillRect(0, 0, out.width, out.height);
       for (const s of only ? [] : maps) {
         const area = mapArea(api, s.id);
-        const view = getState(api, s.id).view;
+        const { view, relief = false } = getState(api, s.id);
         if (!area || !view) continue;
-        const pic = await mapPicture(view, area.width, area.height, false, k);
+        const pic = await mapPicture(view, area.width, area.height, false, relief, k);
+        const MAP_CREDIT = credit((await loadStyle()).live, relief);
         const x = (area.x - minX + pad + extraX / 2) * k;
         const y = (area.y - minY + pad + extraY) * k;
         if (pic) {
@@ -302,7 +311,9 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
         for (let i = -1; i < s.layers.length; i++) {
           const marks = live(api).filter((e) => e.frameId === s.id && !tagOf(e)?.own && (tagOf(e)?.layer ?? -1) === i);
           if (!marks.length) continue;
-          const b = await exportToBlob({ elements: [...live(api).filter(window_), ...marks], appState: { ...api.getAppState(), exportBackground: false, viewBackgroundColor: "transparent" }, files: api.getFiles(), mimeType: "image/png", exportPadding: 0 });
+          // a mark far larger than the window (a circle drawn before zooming in) must not make a picture too big to draw
+          const b = await exportToBlob({ elements: [...live(api).filter(window_), ...marks], appState: { ...api.getAppState(), exportBackground: false, viewBackgroundColor: "transparent" }, files: api.getFiles(), mimeType: "image/png", exportPadding: 0, maxWidthOrHeight: 4000 }).catch(() => null);
+          if (!b) continue;
           download(b, `${fileName} - layer ${i + 1} ${names[i + 1].name}.png`);
           await new Promise((r) => setTimeout(r, 350));
         }
@@ -331,7 +342,7 @@ export default function BoardCanvas({ lessonId, title, kicker, fileName }: Board
         {saved === "failed" && <button className="btn small" onClick={() => void save()}>Try again</button>}
         <span className="lbl board-dl">Download</span>
         <button className="btn small alt" disabled={!api} onClick={() => void picture("png")}>PNG</button>
-        <button className="btn small alt" disabled={!api} onClick={() => void picture("svg")}>SVG</button>
+        <button className="btn small alt board-dl" disabled={!api} onClick={() => void picture("svg")}>SVG</button>
         <button className="btn small alt" disabled={!api} onClick={() => void file()} title="Opens in Excalidraw, and in Obsidian with the Excalidraw plugin">.excalidraw</button>
         {spec && <button className={`btn small ${guide ? "" : "alt"}`} onClick={() => setGuide(!guide)} aria-pressed={guide}>Lab guide</button>}
       </header>

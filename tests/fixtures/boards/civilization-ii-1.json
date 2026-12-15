@@ -143,7 +143,9 @@
    "pins": 1,
    "kind": "map",
    "title": "The Layered Map",
-   "instructions": "Choose a real site on a real river in the Bronze Age window and pin it. Draw the 5 km and 10 km circles, then work through the layers: water, soils, missing resources, neighbours, standing water."
+   "instructions": "Choose a real site on a real river in the Bronze Age window and pin it. Draw the 5 km and 10 km circles, then work through the layers: water, soils, missing resources, neighbours, standing water.",
+   "keep": "Site map",
+   "relief": true
   },
   {
    "items": [],
@@ -164,7 +166,8 @@
    "pins": 0,
    "kind": "statement",
    "title": "Founding Statement",
-   "instructions": "Location, coordinates, date of founding, and one sentence explaining why your founders chose this spot despite its dangers."
+   "instructions": "Location, coordinates, date of founding, and one sentence explaining why your founders chose this spot despite its dangers.",
+   "keep": "Founding Statement"
   },
   {
    "items": [],

@@ -78,3 +78,58 @@ describe("the Lab board at the Viva Voce", () => {
     expect(ev.images.map((i) => [i.name, i.type])).toEqual([["The whole board", "image/png"], ['Photograph in "The kiln"', "image/jpeg"]]);
   });
 });
+
+describe("what a board is given when it opens", () => {
+  it("shows earlier work from the Dossier and the Examiner's open blind spot, and reads the plan in rows", async () => {
+    const { normaliseSpec, ownPlace } = await import("@/lib/board/spec");
+    const { writeBoard, writeSpec } = await import("@/lib/server/board");
+    const { dossierNames, openingSpec } = await import("@/lib/server/dossier");
+    const { getCourse } = await import("@/lib/server/vault");
+    const { layout } = await import("@/lib/board/layout");
+    const fire = path.join(tmp, "vault/03_Courses/Pottery/Module I/Lesson 2 - Fire.md");
+    if (!/^board: true/m.test(fs.readFileSync(fire, "utf8"))) fs.writeFileSync(fire, fs.readFileSync(fire, "utf8").replace(/^---\n/, "---\nboard: true\n"));
+    // Lesson 1 keeps a site on a map and a statement; Lesson 2 brings both in and reviews the blind spot
+    writeSpec(CLAY, normaliseSpec({ sections: [
+      { kind: "map", title: "The clay pit", lat: 0, lon: 0, pins: 1, keep: "Clay pit" },
+      { kind: "statement", title: "Why this clay", keep: "Clay choice" },
+    ] }));
+    writeBoard({ path: CLAY }, JSON.stringify({ type: "excalidraw", version: 2, files: {}, elements: [
+      { id: "s1", type: "frame", x: 0, y: 0, width: 1040, height: 700, customData: { bethel: { s: "s1", kind: "map", own: true, state: { view: { lon: -2.18, lat: 53.0, z: 12 }, pins: [{ lon: -2.2, lat: 53.01, name: "Etruria marl" }] } } } },
+      { id: "s2", type: "frame", x: 0, y: 800, width: 460, height: 300, customData: { bethel: { s: "s2", own: true } } },
+      { id: "s2:slot:0", type: "rectangle", x: 0, y: 800, width: 200, height: 60, frameId: "s2", customData: { bethel: { s: "s2", k: "slot:0", own: true } } },
+      { id: "t", type: "text", x: 0, y: 800, width: 9, height: 9, text: "It fires red and holds a wall.", containerId: "s2:slot:0", frameId: "s2" },
+    ] }));
+    writeSpec("03_Courses/Pottery/Module I/Lesson 2 - Fire.md", normaliseSpec({ sections: [
+      { kind: "statement", title: "Your clay, again", instructions: "Does it survive the fire?", bring: "Clay choice" },
+      { kind: "map", title: "Kiln site", lat: 10, lon: 10, widthKm: 500, bring: "Clay pit" },
+      { kind: "statement", title: "Blind Spot Review", blindSpot: true },
+      { kind: "slots", title: "Nothing kept", bring: "No such thing" },
+    ] }));
+    expect(dossierNames(getCourse("pottery")!)).toEqual(["Clay pit", "Clay choice"]);
+    const spec = openingSpec("pottery/i/2")!;
+    const [again, kiln, blind, none] = spec.sections;
+    expect(again.given[0].from).toBe("From your Dossier · Clay choice (Module I, Lesson 1)");
+    expect(again.given[0].text).toContain("It fires red and holds a wall.");
+    // the map opens where the earlier one was pinned, with the pin on it
+    expect([kiln.lon, kiln.lat]).toEqual([-2.2, 53.01]);
+    expect(kiln.widthKm).toBeGreaterThan(10);
+    expect(kiln.widthKm).toBeLessThan(60);
+    expect(kiln.startPins).toEqual([{ lon: -2.2, lat: 53.01, name: "Etruria marl" }]);
+    expect(blind.given[0].from).toMatch(/^The Examiner/);
+    expect(none.given[0].text).toMatch(/Nothing is kept under this name yet/);
+    // a map with no place of its own opens on the world; one that was given a place does not
+    expect(ownPlace(normaliseSpec({ sections: [{ kind: "map", title: "Yours", lat: 0, lon: 0 }] }).sections[0])).toBe(true);
+    expect(ownPlace(kiln)).toBe(false);
+    // rows: 1 beside 2, then 3 beside 4 below them; what was given is on the board
+    const sk = layout(spec);
+    const f = (id: string) => sk.find((e) => e.id === id)! as unknown as { x: number; y: number; height: number };
+    expect(f("s2").y).toBe(f("s1").y);
+    expect(f("s2").x).toBeGreaterThan(f("s1").x);
+    expect(f("s3").y).toBeGreaterThanOrEqual(Math.max(f("s1").y + f("s1").height, f("s2").y + f("s2").height));
+    expect(f("s4").y).toBe(f("s3").y);
+    expect(sk.some((e) => e.id === "s1:given:0")).toBe(true);
+    // and the Examiner is told what the student was shown
+    const { boardText } = await import("@/lib/board/extract");
+    expect(boardText(spec, { elements: [] })).toContain("Shown to the student (From your Dossier · Clay choice");
+  });
+});

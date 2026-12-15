@@ -43,6 +43,13 @@ export type Section = {
   layers: Layer[]; // map: one pencil colour each
   circlesKm: number[]; // map: the compass radii the Lab asks for
   pins: number; // map: how many places to pin (0 for none)
+  relief: boolean; // map: open with hill shading and contour lines
+  keep: string; // the name this section's work goes into the course Dossier under, or ""
+  bring: string; // the Dossier name whose earlier work is shown here, or ""
+  blindSpot: boolean; // show the Examiner's open blind spots here, for the student to answer
+  /* filled in by Bethel when the board is opened, never by the generator */
+  given: { from: string; text: string }[]; // earlier work and the Examiner's notes, shown under the directions
+  startPins: { lon: number; lat: number; name: string }[]; // map: pins carried in from the Dossier
 };
 export type BoardSpec = { version: 1; sections: Section[] };
 
@@ -57,7 +64,7 @@ export const SPEC_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["kind", "title", "instructions", "items", "columns", "rows", "photos", "words", "timer", "waitMinutes", "blank", "feed", "figure", "lat", "lon", "widthKm", "layers", "circlesKm", "pins"],
+        required: ["kind", "title", "instructions", "items", "columns", "rows", "photos", "words", "timer", "waitMinutes", "blank", "feed", "figure", "lat", "lon", "widthKm", "layers", "circlesKm", "pins", "relief", "keep", "bring", "blindSpot"],
         properties: {
           kind: { type: "string", enum: [...KINDS] },
           title: { type: "string" },
@@ -78,6 +85,10 @@ export const SPEC_SCHEMA = {
           layers: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "colour"], properties: { name: { type: "string" }, colour: { type: "string" } } } },
           circlesKm: { type: "array", items: { type: "number" } },
           pins: { type: "number" },
+          relief: { type: "boolean" },
+          keep: { type: "string" },
+          bring: { type: "string" },
+          blindSpot: { type: "boolean" },
         },
       },
     },
@@ -131,6 +142,12 @@ export function normaliseSpec(raw: unknown): BoardSpec {
       layers: kind === "map" ? (Array.isArray(o.layers) ? o.layers : []).slice(0, 8).map((l) => ({ name: str((l as Layer)?.name, 50), colour: pencil(str((l as Layer)?.colour, 20), used) })).filter((l) => l.name) : [],
       circlesKm: kind === "map" ? (Array.isArray(o.circlesKm) ? o.circlesKm : []).slice(0, 4).map((k) => num(k, 0.05, 5000, 0)).filter(Boolean) : [],
       pins: kind === "map" ? Math.round(num(o.pins, 0, 12, 0)) : 0,
+      relief: kind === "map" && o.relief === true,
+      keep: str(o.keep, 60),
+      bring: str(o.bring, 60),
+      blindSpot: o.blindSpot === true,
+      given: [],
+      startPins: [],
     };
     // each kind needs something to stand on
     if (kind === "instruction" && !s.instructions) continue;
@@ -158,6 +175,11 @@ export function words(text: string): number {
   return (text.trim().match(/\S+/g) || []).length;
 }
 
+/** A map whose place is the student's to choose: the plan gives no coordinates (0, 0), so it opens on the whole world. */
+export function ownPlace(s: Section): boolean {
+  return s.kind === "map" && s.lat === 0 && s.lon === 0 && !s.startPins.length;
+}
+
 /** 0:47, 6:10, 1:02:05 */
 export function clock(ms: number): string {
   const t = Math.max(0, Math.round(ms / 1000));
@@ -177,6 +199,7 @@ export type SectionState = {
   view?: { lon: number; lat: number; z: number }; // map
   layer?: number; // map: the layer being drawn on (-1 for the base)
   hidden?: number[]; // map: layers switched off
+  relief?: boolean; // map: hill shading and contour lines shown
   pins?: { lon: number; lat: number; name: string }[]; // map
 };
 export type Tag = { s: string; k?: string; kind?: Kind; state?: SectionState; layer?: number; own?: boolean };

@@ -11,8 +11,8 @@
    "blank": 0,
    "feed": "",
    "figure": "",
-   "lat": 51.4545,
-   "lon": -0.9781,
+   "lat": 0,
+   "lon": 0,
    "widthKm": 3,
    "layers": [
     {
@@ -26,7 +26,8 @@
    "pins": 5,
    "kind": "map",
    "title": "The Audit",
-   "instructions": "Walk (or digitally scout) a 1 km radius around your location and pin 5 Power Points: places of high visual or historical friction. Look for significance, not beauty."
+   "instructions": "Walk (or digitally scout) a 1 km radius around your location and pin 5 Power Points: places of high visual or historical friction. Look for significance, not beauty.",
+   "relief": true
   },
   {
    "items": [],

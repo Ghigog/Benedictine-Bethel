@@ -1,3 +1,4 @@
+import { dossierNames } from "./dossier";
 import { generateJSON, sourceBlocks, streamMarkdown } from "./claude";
 import { exampleLessonFile, exampleVivaFile, Phase, systemPrompt } from "./prompts";
 import { parseDoc } from "./frontmatter";
@@ -153,6 +154,8 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     ...(remember ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
     { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its shape, depth and richness, not its content">\n${ex.main}\n</example_lesson>` },
   ];
+  // what earlier Labs of this course keep in the student's Dossier, and what this module's Labs add as they are planned
+  const kept = dossierNames(course);
   let chars = 0;
   const tick = (n: number) => onEvent({ type: "progress", chars: (chars += n) });
 
@@ -204,9 +207,14 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
         maxTokens: 12000,
         schema: SPEC_SCHEMA as unknown as Record<string, unknown>,
         onProgress: () => tick(1),
-        content: [{ type: "text", text: `<lesson>\n${body}\n</lesson>` }, { type: "text", text: `Pass 3. Give the board plan for this lesson's Lab Protocol now.` }],
+        content: [
+          { type: "text", text: `<lesson>\n${body}\n</lesson>` },
+          ...(kept.length ? [{ type: "text" as const, text: `<dossier note="names under which earlier Labs of this course keep the student's work; a section may bring one in by setting bring to its exact name">\n${kept.map((k) => `- ${k}`).join("\n")}\n</dossier>` }] : []),
+          { type: "text", text: `Pass 3. Give the board plan for this lesson's Lab Protocol now.` },
+        ],
       });
       const spec = normaliseSpec(plan);
+      for (const s of spec.sections) if (s.keep && !kept.includes(s.keep)) kept.push(s.keep);
       if (spec.sections.length) writeSpec(`${staging}/Lesson ${i + 1} - ${title}.md`, spec);
     } catch {
       /* no plan: the board opens blank, and the lesson is still whole */
@@ -244,7 +252,7 @@ export async function writeExercise(lessonId: string, focus: string, onText: (t:
       ...await courseSources(course.name),
       ...(ex?.exercise ? [{ type: "text" as const, text: `<example_exercise note="house style to match, from another lesson">\n${ex.exercise}\n</example_exercise>` }] : []),
       { type: "text", text: `<lesson course="${course.name}">\n${parseDoc(text).body}\n</lesson>` },
-      { type: "text", text: `Write Exercise ${numeral} for this lesson now.${focus ? `\nThe student asks you to focus on: ${focus}` : ""}` },
+      { type: "text", text: `Write Exercise ${numeral} for this lesson now.${lesson.board ? " This lesson has a Lab board." : ""}${focus ? `\nThe student asks you to focus on: ${focus}` : ""}` },
     ],
     onText,
   });

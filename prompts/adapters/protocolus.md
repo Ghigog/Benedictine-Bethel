@@ -57,7 +57,24 @@ Every field must be present; leave the ones a kind does not use empty (`""`, `[]
   where it opens and `widthKm` how much ground it shows side to side (wide enough for every place the student may
   choose); `layers` are the tracing layers, each with a `name` and a pencil `colour` (black, blue, brown, green, red,
   purple, orange or grey); `circlesKm` are the compass radii the protocol asks for; `pins` is how many places the
-  student must mark, or 0. The map shows today's rivers, coasts and towns: say so where the past differed.
+  student must mark, or 0. The map shows today's rivers, coasts and towns: say so where the past differed. Set
+  `relief` true when the Lab reads the shape of the land (watersheds, slopes, passes, floodplains): the map then
+  shades the hills and draws contour lines with their heights in metres. Without `relief` the map is flat, so never
+  ask the student to read contours from it. When the place is the student's own to choose and you cannot know it
+  ("your own valley", "the town you live in"), set `lat` and `lon` to 0: the map then opens on the whole world and
+  asks the student to find their place first, by name, by coordinates or by "Where I am". It has no satellite
+  photographs.
+
+Three fields work on any kind of section:
+
+- `keep`: a short name ("Founding Statement", "Site map") under which this section's finished work is kept in the
+  student's Dossier for later lessons. Set it where the Lab Protocol says the work will be used again; otherwise "".
+- `bring`: the exact name of something already in the Dossier (you are given the names, when there are any, in
+  `<dossier>`). Bethel then shows the student's earlier work in this section, and a `map` that brings a `map` opens on
+  the same ground with the same pins. Never invent a name; otherwise "".
+- `blindSpot`: true on the one section (a `statement` or `slots`) where the Lab Protocol has the student review the
+  blind spot the Examiner named at the last Viva Voce. Bethel shows the Examiner's own words there, as they stand on
+  the day the student opens the board, so write `instructions` that work whatever the blind spot turns out to be.
 
 Choose only what the Lab uses. A Lab with nothing to record on the board still gets a `photos` or `statement` section
 for its evidence, so the Examiner has something to read.

@@ -6,7 +6,7 @@ import { clock, words } from "@/lib/board/spec";
 import { readBoard } from "@/lib/board/extract";
 import { distanceKm, kmPerPx, niceCoord, niceKm, project, unproject } from "@/lib/board/geo";
 import { FONT_HAND } from "@/lib/board/layout";
-import { addPhoto, addPin, type Api, byId, edit, type El, getState, growSection, live, make, mapArea, removeLastPin, setBoxText, setLayerHidden, setState, setText, tagOf } from "./scene";
+import { addPhoto, addPin, type Api, byId, edit, type El, getState, growSection, live, make, mapArea, removeLastPin, setBoxText, setLayerHidden, setState, setText, showSection, tagOf } from "./scene";
 
 export type MapMode = { sid: string; mode: "move" | "pin" } | null;
 export type MapActions = { zoom: (sid: string, dz: number) => void; goTo: (sid: string, lon: number, lat: number, z?: number) => void; layerPictures: (s: Section) => void };
@@ -36,7 +36,7 @@ export function Guide({ spec, api, rev, mapMode, setMapMode, map }: { spec: Boar
   function show(s: Section) {
     setOpen(open === s.id ? null : s.id);
     const f = byId(api, s.id);
-    if (f) api.scrollToContent(f, { fitToViewport: true, viewportZoomFactor: 0.85, animate: true, duration: 300 });
+    if (f) showSection(api, s.id);
   }
 
   return (
@@ -58,6 +58,9 @@ export function Guide({ spec, api, rev, mapMode, setMapMode, map }: { spec: Boar
             {open === s.id && (
               <div className="guide-body">
                 {s.instructions && <p className="guide-do">{s.instructions}</p>}
+                {s.given.map((g, i) => (
+                  <p key={i} className="guide-given"><b>{g.from}</b>{"\n"}{g.text}</p>
+                ))}
                 {HINT[s.kind] && <p className="lbl">{HINT[s.kind]}</p>}
                 {s.kind === "checklist" && <Checklist s={s} api={api} />}
                 {s.kind === "prediction" && <Prediction s={s} api={api} text={w.lines[0] || ""} />}
@@ -281,14 +284,14 @@ function MapPanel({ s, api, spec, mode, setMode, map }: { s: Section; api: Api; 
     ]).map((e) => newElementWith(e, { frameId: s.id, customData: { bethel: { s: s.id, layer: -1 } } }));
     edit(api, () => undefined, els);
   }
-  function here() {
+  function here(pin = true) {
     if (!navigator.geolocation) return setFound("This device cannot tell Bethel where it is.");
     setFound("Finding you…");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setFound(null);
         map.goTo(s.id, pos.coords.longitude, pos.coords.latitude, Math.max(st.view?.z || 0, 14));
-        addPin(api, s, pos.coords.longitude, pos.coords.latitude);
+        if (pin) addPin(api, s, pos.coords.longitude, pos.coords.latitude);
       },
       () => setFound("Bethel could not get your position. Drop the pin by hand."),
       { enableHighAccuracy: true, timeout: 15000 },
@@ -296,7 +299,7 @@ function MapPanel({ s, api, spec, mode, setMode, map }: { s: Section; api: Api; 
   }
   async function search() {
     const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
-    if (m) return map.goTo(s.id, Number(m[2]), Number(m[1]));
+    if (m) return map.goTo(s.id, Number(m[2]), Number(m[1]), (st.view?.z ?? 0) < 8 ? 11 : undefined);
     if (!q.trim()) return;
     setFound("Looking…");
     try {
@@ -305,7 +308,8 @@ function MapPanel({ s, api, spec, mode, setMode, map }: { s: Section; api: Api; 
       const hit = ((await r.json()) as { lon: string; lat: string; display_name: string }[])[0];
       if (!hit) return setFound("No place by that name. Try latitude, longitude (31.32, 45.64).");
       setFound(hit.display_name);
-      map.goTo(s.id, Number(hit.lon), Number(hit.lat));
+      // from a view of the whole world, come down to the place itself
+      map.goTo(s.id, Number(hit.lon), Number(hit.lat), (st.view?.z ?? 0) < 8 ? 11 : undefined);
     } catch {
       setFound("The place search could not be reached. Type latitude, longitude instead (31.32, 45.64).");
     }
@@ -328,11 +332,12 @@ function MapPanel({ s, api, spec, mode, setMode, map }: { s: Section; api: Api; 
         <button className="btn small alt" onClick={() => map.zoom(s.id, 1)} aria-label="Zoom the map in">＋</button>
         <button className="btn small alt" onClick={() => map.zoom(s.id, -1)} aria-label="Zoom the map out">－</button>
       </div>
-      {mode === "move" && <p className="lbl">Drag the map and scroll to zoom. Your marks stay on the ground they were drawn on.</p>}
+      {mode === "move" && <p className="lbl">Drag the map; scroll or pinch to zoom. Your marks stay on the ground they were drawn on.</p>}
       <div className="row" style={{ gap: 6 }}>
         <input className="input" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void search()} placeholder="Find a place, or 31.32, 45.64" aria-label="Find a place" />
         <button className="btn small alt" onClick={() => void search()}>Go</button>
       </div>
+      <button className="btn small alt" onClick={() => here(false)}>Where I am</button>
       {found && <p className="lbl">{found}</p>}
 
       <div className="guide-layers">
@@ -357,7 +362,7 @@ function MapPanel({ s, api, spec, mode, setMode, map }: { s: Section; api: Api; 
           <div className="lbl"><b>Pins</b> · {pins.length}{s.pins ? ` of ${s.pins}` : ""}</div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <button className={`btn small ${mode === "pin" ? "" : "alt"}`} onClick={() => setMode(mode === "pin" ? null : "pin")}>{mode === "pin" ? "Click the map…" : "Pin a site"}</button>
-            <button className="btn small alt" onClick={here}>Pin where I stand</button>
+            <button className="btn small alt" onClick={() => here()}>Pin where I stand</button>
             {pins.length > 0 && <button className="btn small alt grey" onClick={() => removeLastPin(api, s.id)}>Remove last</button>}
           </div>
           {pins.map((p, i) => (

@@ -212,6 +212,23 @@ export function referenceBook(text: string): string {
   return (it ? it[1] : text.split(/[,(:]/)[0]).replace(/[.\s]+$/, "").trim();
 }
 
+/** A book cited by a lesson or the syllabus, cut down to its title and author: no chapter, part, book number,
+ *  translator, edition or note. "Guns, Germs, and Steel by Jared Diamond (Ch. 8, ...)" and
+ *  "Guns, Germs, and Steel, Part 1 & 2." both give the title "Guns, Germs, and Steel". */
+export function citedBook(text: string): { title: string; author: string; key: string } {
+  const plain = text.replace(/[*_`]/g, "").replace(/\s*\([^()]*\)/g, "").replace(/\s+/g, " ").trim();
+  const by = plain.match(/^(.*?)\s+by\s+(.+)$/);
+  let title = by ? by[1] : plain;
+  let author = by ? by[2] : "";
+  const tail = /\s*(?:[,;]\s*(?:part|parts|chapter|chapters|ch\.?|book|books|vol\.?|volume|trans\.?|translated|ed\.|edited|with|in|pp?\.|§|["“'‘]|https?:|[a-z0-9-]+\.[a-z]{2,}\b).*|\s+(?:book|part|chapter|ch\.)\s+[ivxlc\d]+.*)$/i;
+  for (let i = 0; i < 4; i++) title = title.replace(tail, "");
+  author = author.replace(tail, "");
+  title = title.replace(/^["“'‘]+|["”'’]+$/g, "").replace(/[.\s]+$/, "").trim();
+  author = author.replace(/[.\s]+$/, "").trim();
+  const key = title.toLowerCase().split(":")[0].replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return { title: title || plain, author, key: key || plain.toLowerCase() };
+}
+
 /** Books read through: every reference to them in the course has been read. */
 export function readingSummary(c: Course): { read: number; total: number; through: string[] } {
   const all = c.modules.flatMap((m) => m.references);

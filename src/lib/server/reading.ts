@@ -2,7 +2,7 @@ import { ymd } from "../dates";
 import { lessonPages, splitExercises } from "../markdown";
 import { record } from "./events";
 import { parseDoc } from "./frontmatter";
-import { Course, fileExists, getCourse, Lesson, Module, readFile, Reference, setReference, writeFile } from "./vault";
+import { citedBook, Course, fileExists, getCourse, Lesson, Module, readFile, Reference, setReference, writeFile } from "./vault";
 
 /* Lectio. The Rule sets fixed hours for reading and has each monk read a book through (ch. 48).
    Here the reading is the References the syllabus already gives each module: the plan sets one
@@ -50,6 +50,38 @@ export function moduleLibrary(mod: Module): { lesson: Lesson; books: LibraryBook
   return mod.lessons
     .map((lesson) => ({ lesson, books: fileExists(lesson.path) ? scholarsLibrary(parseDoc(readFile(lesson.path)).body) : [] }))
     .filter((x) => x.books.length);
+}
+
+export type ModuleBook = { title: string; author: string; key: string; lessons: Lesson[] };
+
+/** One entry per book across a list of citations: the same book cited with different chapters, translators or
+ *  notes is one book. The shortest title and the first author given are kept. */
+export function uniqueBooks(texts: string[]): Omit<ModuleBook, "lessons">[] {
+  const out = new Map<string, Omit<ModuleBook, "lessons">>();
+  for (const t of texts) {
+    const b = citedBook(t);
+    const had = out.get(b.key);
+    if (!had) out.set(b.key, b);
+    else out.set(b.key, { key: b.key, title: b.title.length < had.title.length ? b.title : had.title, author: had.author || b.author });
+  }
+  return [...out.values()];
+}
+
+/** The books a module's lessons draw on, one entry per book, with the lessons that cite it. */
+export function moduleBooks(mod: Module): ModuleBook[] {
+  const out = new Map<string, ModuleBook>();
+  for (const { lesson, books } of moduleLibrary(mod)) {
+    for (const b of uniqueBooks(books.map((x) => x.book))) {
+      const had = out.get(b.key);
+      if (!had) out.set(b.key, { ...b, lessons: [lesson] });
+      else {
+        if (b.title.length < had.title.length) had.title = b.title;
+        had.author ||= b.author;
+        if (!had.lessons.includes(lesson)) had.lessons.push(lesson);
+      }
+    }
+  }
+  return [...out.values()];
 }
 
 /** The module's own introduction: the `# Module …` heading and Cartographer's Directive that PROTOCOLUS

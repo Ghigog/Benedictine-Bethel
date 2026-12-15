@@ -7,7 +7,7 @@ import { Shelf } from "../Shelf";
 import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
 import { moduleIntroduction, moduleLibrary } from "@/lib/server/reading";
-import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
+import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, moduleBegun, Stage } from "@/lib/server/plan";
 import { LayDown } from "@/components/LayDown";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
@@ -151,9 +151,9 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                       <span className="pill">Lectio</span>
                     </Link>
                   )}
-                  {hasKey && !m.lessons.some((l) => l.completed) && (
+                  {hasKey && !moduleBegun(m.lessons, events) && (
                     <div className="pad stack" style={{ gap: 6 }}>
-                      <p className="lbl" style={{ margin: 0 }}>Not happy with these lessons? Claude can write them again from the original prompts. The old ones are kept in a separate folder.</p>
+                      <p className="lbl" style={{ margin: 0 }}>Not happy with these lessons? Before you begin them, Claude can write them again from the original prompts. The old ones are kept in a separate folder.</p>
                       <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey redo job={shown} />
                     </div>
                   )}

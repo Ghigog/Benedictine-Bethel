@@ -22,6 +22,7 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
   const [stage, setStage] = useState<{ label: string; step: number; steps: number }>(job?.stage || { label: "Reading the syllabus", step: 0, steps: 1 });
   const [err, setErr] = useState<string | null>(job && !running ? job.error || null : null);
   const [done, setDone] = useState<{ title: string }[] | null>(null);
+  const [asking, setAsking] = useState(false);
   const watching = useRef<AbortController | null>(null);
 
   async function follow(start: boolean) {
@@ -104,7 +105,17 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
         </div>
       ) : (
         redo ? (
-          <button className="btn small alt" style={{ alignSelf: "flex-start" }} onClick={go}>Rewrite Module {numeral}</button>
+          asking ? (
+            <div className="note warm stack" style={{ gap: 8 }}>
+              <span><b>Write Module {numeral} again?</b> These lessons move to a folder named “Module {numeral} (replaced …)” and new ones are written in their place. It takes several minutes and can't be stopped once started.</span>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn small" onClick={() => { setAsking(false); go(); }}>Yes, rewrite it</button>
+                <button className="btn small alt" onClick={() => setAsking(false)}>Keep these lessons</button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn small alt" style={{ alignSelf: "flex-start" }} onClick={() => setAsking(true)}>Rewrite Module {numeral}…</button>
+          )
         ) : (
           <button className={`btn ${auto && !err ? "ding-go" : ""}`} onClick={go}>{err ? "Try again" : `Unlock Module ${numeral}`}</button>
         )

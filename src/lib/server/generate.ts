@@ -8,6 +8,7 @@ import { allLessons, Course, fileExists, getCourse, getLesson, listCourses, list
 import { COURSES } from "./paths";
 import { allEvents, record } from "./events";
 import { examinerRecord, recordBlock, recordIsEmpty } from "./memory";
+import { moduleBegun } from "./plan";
 
 const SYSTEM = (phase: Phase) => systemPrompt(phase);
 
@@ -107,7 +108,7 @@ export async function unlockModule(slug: string, moduleNumber: number, onEvent: 
   if (!mod) throw new Error("Module not found in the syllabus.");
   if (mod.lessons.length && redo && mod.dir) {
     // keep the old lessons, out of the way: a folder the course map doesn't read
-    if (mod.lessons.some((l) => l.completed)) throw new Error("You've completed lessons in this module, so it can't be rewritten.");
+    if (moduleBegun(mod.lessons, allEvents())) throw new Error("You've already begun this module, so it can't be rewritten: your progress belongs to these lessons.");
     const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, "");
     let aside = `${mod.dir} (replaced ${stamp})`;
     for (let k = 2; fileExists(aside); k++) aside = `${mod.dir} (replaced ${stamp} ${k})`;

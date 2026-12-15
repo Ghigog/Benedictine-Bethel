@@ -69,6 +69,18 @@ describe("unlocking a module", () => {
     expect(getCourse("weaving")!.modules[0].lessons).toHaveLength(2);
     expect(fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving")).some((d) => d.endsWith("(writing)"))).toBe(false);
   });
+
+  it("won't rewrite a module once a lesson in it has been read, and leaves its lessons where they are", async () => {
+    const { unlockModule } = await import("@/lib/server/generate");
+    const { getCourse } = await import("@/lib/server/vault");
+    const { record } = await import("@/lib/server/events");
+    const before = getCourse("weaving")!.modules[0].lessons;
+    const asideBefore = fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving")).filter((d) => d.includes("(replaced")).length;
+    record("read", { course: "Weaving", lesson: before[0].id });
+    await expect(unlockModule("weaving", 1, () => {}, true)).rejects.toThrow(/already begun/);
+    expect(getCourse("weaving")!.modules[0].lessons.map((l) => l.path)).toEqual(before.map((l) => l.path));
+    expect(fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving")).filter((d) => d.includes("(replaced")).length).toBe(asideBefore);
+  });
 });
 
 describe("background jobs", () => {

@@ -212,3 +212,33 @@ describe("scholar's library", () => {
     expect(renderMarkdown("> [!quote] Mick Aston, *Monasteries in the Landscape*\n> Text.")).toContain("Mick Aston, <em>Monasteries in the Landscape</em>");
   });
 });
+
+describe("lectio book list", () => {
+  it("gives one entry per book, however each lesson cites it", async () => {
+    const { uniqueBooks } = await import("@/lib/server/reading");
+    const books = uniqueBooks([
+      "Guns, Germs, and Steel, Part 1 & 2.",
+      "**Guns, Germs, and Steel** by Jared Diamond (Ch. 8, \"Apples or Indians\")",
+      "Guns, Germs, and Steel by Jared Diamond, Ch. 14 (\"From Egalitarianism to Kleptocracy\") and Ch. 11 (\"Lethal Gift of Livestock\")",
+      "Guns, Germs, and Steel, Chapter 12 (\"Blueprints and Borrowed Letters\"), by Jared Diamond",
+      "The Histories, Book II (On Egypt).",
+      "The Histories by Herodotus (trans. Aubrey de Sélincourt or the Perseus/Macaulay text)",
+      "The Histories by Herodotus, Book I §§178–200 (Babylon)",
+      "The Histories, Book II by Herodotus",
+      "Archaic Bookkeeping: Early Writing and Techniques of Economic Administration in the Ancient Near East by Hans J. Nissen, Peter Damerow & Robert K. Englund",
+      "Archaic Bookkeeping by Hans J. Nissen, Peter Damerow & Robert K. Englund",
+      "The Golden Bough, \"The Magician and his Magic\".",
+      "The Golden Bough (Abridged) by James George Frazer",
+      "The Code of Hammurabi, trans. L. W. King (Yale Avalon Project, free online)",
+      "The Plague Prayers of Muršili II (Hittite, c. 1320s BCE; in Pritchard's Ancient Near Eastern Texts), with the Mari letter of Zimri-Lim to Šibtu",
+    ]);
+    expect(books.map((b) => [b.title, b.author])).toEqual([
+      ["Guns, Germs, and Steel", "Jared Diamond"],
+      ["The Histories", "Herodotus"],
+      ["Archaic Bookkeeping", "Hans J. Nissen, Peter Damerow & Robert K. Englund"],
+      ["The Golden Bough", "James George Frazer"],
+      ["The Code of Hammurabi", ""],
+      ["The Plague Prayers of Muršili II", ""],
+    ]);
+  });
+});

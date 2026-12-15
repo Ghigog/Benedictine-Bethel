@@ -72,6 +72,26 @@ describe("the vault", () => {
     expect(names.some((n) => n.startsWith("University/03_Courses/Pottery/"))).toBe(true);
   });
 
+  it("puts the progress record in the export, without the API key", async () => {
+    const { setSecret } = await import("@/lib/server/settings");
+    const { record } = await import("@/lib/server/events");
+    setSecret("anthropic_api_key", "sk-test-not-real");
+    record("read", { course: "Pottery", lesson: "pottery/i/1" });
+    const zip = await JSZip.loadAsync(await mod.exporter.exportZip());
+    const db = await zip.file("Bethel data/app.db")!.async("nodebuffer");
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const Database = (await import("better-sqlite3")).default;
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "bx-")), "app.db");
+    fs.writeFileSync(f, db);
+    const copy = new Database(f, { readonly: true });
+    expect((copy.prepare(`SELECT COUNT(*) AS n FROM events WHERE lesson = 'pottery/i/1'`).get() as { n: number }).n).toBeGreaterThan(0);
+    expect(copy.prepare(`SELECT value FROM settings WHERE key LIKE 'secret:%'`).all()).toEqual([]);
+    copy.close();
+    setSecret("anthropic_api_key", null);
+  });
+
   it("refuses paths outside the vault", async () => {
     const { safeVaultPath } = await import("@/lib/server/paths");
     expect(() => safeVaultPath("../../etc/passwd")).toThrow();

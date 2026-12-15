@@ -190,7 +190,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     const body = md.replace(/^```(?:markdown)?\s*\n?|\n?```\s*$/g, "").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
     const title = l.title.replace(/[\\/:*?"<>|#^[\]]/g, "").replace(/^Lesson\s+[IVXLC\d]+\s*[:.\-–]\s*/i, "").trim().slice(0, 90) || `Lesson ${i + 1}`;
     const tags = ["lesson", ...l.tags.map((t) => slugify(t)).filter(Boolean)].slice(0, 6);
-    const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\n---\n\n`;
+    const fm = `---\naliases:\ntags:\n${tags.map((t) => `  - ${t}`).join("\n")}\nimage:\ntotal time (hrs): ${Math.max(0.5, Math.round(l.hours * 2) / 2)}\ndeadline:\ncompleted: false\nboard: true\n---\n\n`;
     writeFile(`${staging}/Lesson ${i + 1} - ${title}.md`, fm + body + "\n");
     written.push(`${dir}/Lesson ${i + 1} - ${title}.md`);
   }

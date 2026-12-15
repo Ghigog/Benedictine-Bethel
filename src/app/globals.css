@@ -690,3 +690,16 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .book-toggle:hover { filter: brightness(1.02); }
 .pause-btn { display: inline-flex; align-items: center; gap: 6px; }
 @media (hover: none) { .book-toggle { opacity: 1; transform: none; } }
+
+/* ---------- the Lab board: a whiteboard that fills the window ---------- */
+.board { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #fff; }
+.board-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 2px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+.board-name { min-width: 0; line-height: 1.2; }
+.board-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-status.unsaved, .board-status.saving { opacity: 0.7; }
+.board-status.failed { color: #b3261e; font-weight: 800; }
+.board-dl { margin-left: 6px; }
+.board-err { margin: 6px 10px 0; }
+.board-canvas { flex: 1; min-height: 0; position: relative; }
+.board-wait { display: grid; place-items: center; height: 100%; opacity: 0.6; }
+@media (max-width: 640px) { .board-dl { display: none; } .board-name .kicker { display: none; } }

@@ -44,6 +44,8 @@ describe("unlocking a module", () => {
     expect(stages).toEqual(["Laying out the lessons", "Writing Lesson 1: Hear the Fifth", "Writing Lesson 2: Map the Circle", "Writing Exercise I for Lesson 1", "Writing Exercise I for Lesson 2"]);
     const lessons = getCourse("weaving")!.modules[0].lessons;
     expect(lessons.map((l) => l.exerciseCount)).toEqual([1, 1]);
+    // a newly written lesson has its Lab board
+    expect(lessons.map((l) => l.board)).toEqual([true, true]);
     const calls = fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(calls).toHaveLength(5);
     expect(calls[0].sys).toContain("Lead Laboratory Instructor");

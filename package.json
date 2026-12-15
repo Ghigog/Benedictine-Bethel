@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "next build",
+    "fonts": "node scripts/copy-excalidraw-fonts.mjs",
+    "dev": "npm run fonts && next dev -p 3000",
+    "build": "npm run fonts && next build",
     "start": "next start -p ${PORT:-3000}",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "better-sqlite3": "^13.2.0",
     "gray-matter": "^4.0.3",

@@ -1,6 +1,7 @@
 node_modules
 .next
 data
+public/excalidraw
 *.tsbuildinfo
 next-env.d.ts
 .env*

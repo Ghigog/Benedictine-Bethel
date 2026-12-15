@@ -156,3 +156,16 @@ describe("capstone title block", () => {
     expect(html).not.toContain("katex");
   });
 });
+
+describe("scholar's library", () => {
+  it("reads the books a lesson names, as PROTOCOLUS writes them", async () => {
+    const fs = await import("node:fs");
+    const { scholarsLibrary } = await import("@/lib/server/reading");
+    const { body } = parseDoc(fs.readFileSync("prompts/examples/lesson.md", "utf8"));
+    expect(scholarsLibrary(body)).toEqual([
+      { book: "**Guns, Germs, and Steel** by Jared Diamond", utility: "Provides the scientific breakdown of the 'Anna Karenina Principle' and the biological data of the Eurasian advantage." },
+    ]);
+    expect(scholarsLibrary("## Scholar's Library\n\n- **A** by B\n- **C** by D\n\t- *Why.*\n\n## Protocol\n\n- step")).toEqual([{ book: "**A** by B", utility: "" }, { book: "**C** by D", utility: "Why." }]);
+    expect(scholarsLibrary("# No library here")).toEqual([]);
+  });
+});

@@ -6,6 +6,7 @@ import { Room, CourseCover } from "@/components/Room";
 import { Shelf } from "../Shelf";
 import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
+import { moduleLibrary } from "@/lib/server/reading";
 import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
 import { LayDown } from "@/components/LayDown";
 import { currentPlan } from "@/lib/server/plan";
@@ -41,6 +42,14 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const finish = plan.finish[`course:${course.slug}`];
   const cap = capstoneState(course, events);
   const reading = readingSummary(course);
+  // Lectio: each module's References, with the books its lessons' Scholar's Library names
+  const lectio = course.modules
+    .map((m) => {
+      const refs = m.references.map((r) => r.text.replace(/[*_`]/g, ""));
+      const books = moduleLibrary(m).flatMap((x) => x.books.map((b) => b.book.replace(/[*_`]/g, "")));
+      return { m, titles: [...new Set([...refs, ...books])] };
+    })
+    .filter((x) => x.titles.length);
   const standing = courseStanding();
   const laid = standing.laid.some((c) => c.slug === course.slug);
   const finished = standing.finished.some((c) => c.slug === course.slug);
@@ -149,11 +158,24 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
         })}
       </div>
       <div className="stack">
-        {reading.total > 0 && (
-          <div className="panel pad stack enter" style={{ gap: 4 }}>
-            <div className="kicker">Reading</div>
-            <div>{reading.read} of {reading.total} references read.</div>
-            <div className="lbl">{reading.through.length ? `Read through: ${reading.through.join(", ")}.` : "No book read through yet. A book is read through when every reference to it in the course is read."}</div>
+        {lectio.length > 0 && (
+          <div className="panel pad stack enter" id="lectio" style={{ gap: 4 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div className="kicker">Lectio</div>
+              {reading.total > 0 && <span className="pill">{reading.read} of {reading.total} read</span>}
+            </div>
+            <p className="lbl" style={{ margin: 0 }}>Each module's reading, always open. Read ahead, or come back to it at any time.</p>
+            {lectio.map(({ m, titles }) => (
+              <Link key={m.number} href={`/reading/${course.slug}/${m.number}`} className="lrow">
+                <span className="stn" style={{ width: 22, height: 22, fontSize: 11 }}>{m.numeral}</span>
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <b style={{ fontSize: 15 }}>{m.title}</b>
+                  <span className="lbl" style={{ display: "block" }}>{titles.join(" · ")}</span>
+                </span>
+                {m.references.length > 0 && <span className="pill">{m.references.filter((r) => r.state === "read").length}/{m.references.length}</span>}
+              </Link>
+            ))}
+            {reading.total > 0 && <div className="lbl">{reading.through.length ? `Read through: ${reading.through.join(", ")}.` : "No book read through yet. A book is read through when every reference to it in the course is read."}</div>}
           </div>
         )}
 

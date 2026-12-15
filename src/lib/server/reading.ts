@@ -1,12 +1,37 @@
 import { ymd } from "../dates";
 import { record } from "./events";
-import { Course, fileExists, getCourse, Module, readFile, Reference, setReference, writeFile } from "./vault";
+import { parseDoc } from "./frontmatter";
+import { Course, fileExists, getCourse, Lesson, Module, readFile, Reference, setReference, writeFile } from "./vault";
 
 /* Lectio. The Rule sets fixed hours for reading and has each monk read a book through (ch. 48).
    Here the reading is the References the syllabus already gives each module: the plan sets one
    session a week for them, you keep one sentence from what you read, and the Examiner asks about
    it at the module's Grand Challenge. No book has to be uploaded, and a source you cannot get
    hold of can be set aside. */
+
+/** One book from a lesson's `## Scholar's Library`, as PROTOCOLUS writes it: title and author, then its utility in italics. */
+export type LibraryBook = { book: string; utility: string };
+
+/** The books a lesson's Scholar's Library names. The lesson file is read, never changed. */
+export function scholarsLibrary(md: string): LibraryBook[] {
+  const sec = md.match(/^##\s+Scholar[’']s Library\s*$([\s\S]*?)(?=^---\s*$|^#{1,2}\s)/m);
+  if (!sec) return [];
+  const out: LibraryBook[] = [];
+  for (const line of sec[1].split(/\r?\n/)) {
+    const top = line.match(/^[-*]\s+(.+?)\s*$/);
+    if (top) { out.push({ book: top[1], utility: "" }); continue; }
+    const sub = line.match(/^\s+[-*]\s+(.+?)\s*$/);
+    if (sub && out.length) out[out.length - 1].utility = [out[out.length - 1].utility, sub[1].replace(/^[*_](.*)[*_]$/, "$1")].filter(Boolean).join(" ");
+  }
+  return out;
+}
+
+/** Each lesson of a module with the books its Scholar's Library names. */
+export function moduleLibrary(mod: Module): { lesson: Lesson; books: LibraryBook[] }[] {
+  return mod.lessons
+    .map((lesson) => ({ lesson, books: fileExists(lesson.path) ? scholarsLibrary(parseDoc(readFile(lesson.path)).body) : [] }))
+    .filter((x) => x.books.length);
+}
 
 export const READING_PROMPT = "Keep one sentence from what you read.";
 

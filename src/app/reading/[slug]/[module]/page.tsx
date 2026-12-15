@@ -4,19 +4,24 @@ import { Room } from "@/components/Room";
 import { Mascot } from "@/components/Mascot";
 import { ReadingList } from "@/components/ReadingList";
 import { getCourse } from "@/lib/server/vault";
-import { READING_PROMPT, readingNotes } from "@/lib/server/reading";
+import { moduleLibrary, READING_PROMPT, readingNotes } from "@/lib/server/reading";
 import { renderMarkdown } from "@/lib/markdown";
 
 export const dynamic = "force-dynamic";
 
 /* Lectio: a module's References, read slowly, one a week. */
-export default async function ReadingPage({ params }: { params: Promise<{ slug: string; module: string }> }) {
+export default async function ReadingPage({ params, searchParams }: { params: Promise<{ slug: string; module: string }>; searchParams: Promise<{ from?: string }> }) {
   const { slug, module } = await params;
+  const { from } = await searchParams;
   const course = getCourse(slug);
   const mod = course?.modules.find((m) => m.number === Number(module));
   if (!course || !mod) notFound();
   const notes = readingNotes(mod);
   const read = mod.references.filter((r) => r.state === "read").length;
+  // come from a lesson? the way back goes to it
+  const lesson = from ? mod.lessons.find((l) => l.id === from) : null;
+  // the books each lesson's Scholar's Library names, as PROTOCOLUS wrote them
+  const library = moduleLibrary(mod);
   return (
     <Room
       name="The Reading Room"
@@ -33,7 +38,7 @@ export default async function ReadingPage({ params }: { params: Promise<{ slug: 
       }
     >
       <p className="lbl" style={{ margin: 0 }}>
-        The syllabus names these for this module. The plan gives them one session a week. Read slowly, keep one sentence, and the Examiner will ask about the reading at the module's Grand Challenge. If you cannot get hold of one, set it aside.
+        The syllabus names these for this module. They are here whenever you want them, and once the module's first lesson is studied the plan also gives them one session a week. Read slowly, keep one sentence, and the Examiner will ask about the reading at the module's Grand Challenge. If you cannot get hold of one, set it aside.
       </p>
       {mod.references.length ? (
         <ReadingList
@@ -45,7 +50,26 @@ export default async function ReadingPage({ params }: { params: Promise<{ slug: 
       ) : (
         <div className="note">The syllabus lists no references for this module.</div>
       )}
-      <Link className="btn alt" href={`/library/${course.slug}`}>Back to the course</Link>
+      {library.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="kicker">From the lessons' Scholar's Library</div>
+          {library.map(({ lesson: l, books }) => (
+            <div key={l.id} className="panel pad stack" style={{ gap: 4 }}>
+              <Link href={`/lesson/${l.id}`} className="lbl">Lesson {l.number} · {l.title}</Link>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {books.map((b, i) => (
+                  <li key={i}>
+                    <span dangerouslySetInnerHTML={{ __html: renderMarkdown(b.book).replace(/^<p>|<\/p>\s*$/g, "") }} />
+                    {b.utility && <div className="lbl" dangerouslySetInnerHTML={{ __html: renderMarkdown(b.utility).replace(/^<p>|<\/p>\s*$/g, "") }} />}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {lesson && <Link className="btn" href={`/lesson/${lesson.id}`}>Back to {lesson.title}</Link>}
+      <Link className="btn alt" href={`/library/${course.slug}#lectio`}>Back to the course</Link>
     </Room>
   );
 }

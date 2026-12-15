@@ -97,11 +97,20 @@ describe("the vault", () => {
     expect(() => safeVaultPath("../../etc/passwd")).toThrow();
   });
 
-  it("guesses title and author from file names", async () => {
-    const { metaFromName } = await import("@/lib/server/books");
-    expect(metaFromName("Mary Beard - SPQR.pdf")).toEqual({ title: "SPQR", author: "Mary Beard" });
-    expect(metaFromName("The Republic by Plato.epub")).toEqual({ title: "The Republic", author: "Plato" });
-    expect(metaFromName("Meditations.pdf")).toEqual({ title: "Meditations", author: null });
+  it("names a new course from its syllabus heading", async () => {
+    const { syllabusName } = await import("@/lib/server/generate");
+    expect(syllabusName("# Byzantine History Grand Syllabus\n\n> [!quote] The Proctor's Statement")).toBe("Byzantine History");
+    expect(syllabusName("# **Stoicism** Grand Syllabus")).toBe("Stoicism");
+    expect(syllabusName("No heading at all")).toBe("");
+  });
+
+  it("lets Claude Code read only the public-domain libraries", async () => {
+    const { cliLookupRules } = await import("@/lib/server/claude");
+    const rules = cliLookupRules();
+    expect(rules[0]).toBe("WebSearch");
+    expect(rules).toContain("WebFetch(domain:www.perseus.tufts.edu)");
+    expect(rules).toContain("WebFetch(domain:en.wikisource.org)");
+    expect(rules.every((r) => r === "WebSearch" || /^WebFetch\(domain:[a-z.-]+\)$/.test(r))).toBe(true);
   });
 });
 
@@ -116,11 +125,11 @@ describe("stability", () => {
     expect(courseStanding().open.map((c) => c.name)).toEqual(["Pottery", "Weaving"]);
     expect(OPEN_COURSE_LIMIT).toBe(2);
     const draft = await import("@/app/api/courses/draft/route");
-    const refused = await draft.POST(post("/api/courses/draft", { subject: "Glassblowing" }));
+    const refused = await draft.POST(post("/api/courses/draft", { request: "Glassblowing", material: "Frederic Schuler, Glassforming" }));
     expect(refused.status).toBe(409);
     expect((await refused.json()).error).toContain("You have 2 courses open: Pottery, Weaving");
     // with the override the warning is passed (the draft then stops only because no Claude is connected here)
-    const allowed = await draft.POST(post("/api/courses/draft", { subject: "Glassblowing", anyway: true }));
+    const allowed = await draft.POST(post("/api/courses/draft", { request: "Glassblowing", anyway: true }));
     expect(allowed.status).not.toBe(409);
     await allowed.text();
     expect(mod.vault.listCourses().map((c) => c.name)).toEqual(["Pottery", "Weaving"]);
@@ -138,7 +147,7 @@ describe("stability", () => {
     expect(mod.vault.getCourse("weaving")).toEqual(before); // nothing in the vault is touched
     // with one course open there is room to draft again
     const draft = await import("@/app/api/courses/draft/route");
-    const res = await draft.POST(post("/api/courses/draft", { subject: "Glassblowing" }));
+    const res = await draft.POST(post("/api/courses/draft", { request: "Glassblowing", material: "Frederic Schuler, Glassforming" }));
     expect(res.status).not.toBe(409);
     await res.text();
     await standing.POST(post("/x", { laid: false }), params);

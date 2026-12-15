@@ -71,21 +71,24 @@ export function startLogin(): void {
   child.unref();
 }
 
-export type CliRun = { system: string; prompt: string; schema?: Record<string, unknown>; model?: string; effort?: string; onText?: (t: string) => void };
+/** tools: built-in tools to switch on (none by default); allow: the permission rules that let them run without asking. */
+export type CliRun = { system: string; prompt: string; schema?: Record<string, unknown>; model?: string; effort?: string; tools?: string[]; allow?: string[]; onText?: (t: string) => void };
 
-/** One headless turn with no tools. Streams text through onText; returns the final text and structured output. */
+/** One headless turn, with no tools unless o.tools names some. Streams text through onText; returns the final text and structured output. */
 export function runCli(o: CliRun): Promise<{ text: string; structured?: unknown }> {
   const args = [
     "-p",
     "--output-format", "stream-json",
     "--verbose",
     "--include-partial-messages",
-    "--tools", "",
+    "--tools", (o.tools || []).join(","),
     "--strict-mcp-config",
     "--disable-slash-commands",
     "--no-session-persistence",
     "--system-prompt", o.system,
   ];
+  // anything not allowed here is refused: a headless run has no one to ask
+  if (o.allow?.length) args.push("--allowedTools", o.allow.join(","));
   if (o.schema) args.push("--json-schema", JSON.stringify(o.schema));
   if (o.model) args.push("--model", o.model);
   if (o.effort) args.push("--effort", o.effort);

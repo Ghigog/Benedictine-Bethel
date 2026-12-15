@@ -21,7 +21,6 @@
     "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^5.24.2",
     "next": "^15.5.29",
-    "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rehype-katex": "^7.0.1",

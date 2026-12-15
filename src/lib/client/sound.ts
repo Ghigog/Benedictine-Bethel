@@ -85,7 +85,6 @@ const S = {
   desk: () => { bell(2093, 0, 0.22); bell(2637, 0, 0.08); },
   fanfare: () => { [523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.09, 0.15)); bell(1319, 0.42, 0.12); },
   seal: () => { bell(784, 0, 0.12); bell(1175, 0.08, 0.12); bell(1568, 0.16, 0.12); },
-  clunk: () => { noise(0, 0.08, { vol: 0.4, freq: 500 }); tone(180, 0, 0.12, { vol: 0.3, to: 90 }); },
   draw: () => noise(0, 1.3, { vol: 0.05, freq: 2500, type: "highpass" }),
   grow: () => { tone(523, 0, 0.15, { vol: 0.12, type: "triangle" }); tone(784, 0.08, 0.2, { vol: 0.12, type: "triangle" }); },
 };

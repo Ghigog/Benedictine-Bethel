@@ -1,16 +1,15 @@
 "use client";
 import { useId, useState, useMemo } from "react";
-import { COMPASS, DING, DRAWERS, EXAMINER, SPROUT, TICK, WORM } from "./mascot-art";
+import { COMPASS, DING, EXAMINER, SPROUT, TICK, WORM } from "./mascot-art";
 import { play, soundOn } from "@/lib/client/sound";
 
-type Kind = "ding" | "worm" | "examiner" | "tick" | "drawers" | "sprout" | "compass";
+type Kind = "ding" | "worm" | "examiner" | "tick" | "sprout" | "compass";
 
 const LABELS: Record<Kind, string> = {
   ding: "Ding, the Porter's bell",
   worm: "Wormsley the bookworm",
   examiner: "The Examiner, a carved stone head",
   tick: "Tick, the clock",
-  drawers: "Drawers, the filing cabinet",
   sprout: "Sprout, your streak plant",
   compass: "Compass, the course architect",
 };
@@ -42,14 +41,13 @@ export function Mascot({
       case "worm": return WORM(p);
       case "examiner": return EXAMINER(p, mood);
       case "tick": return TICK(p, dots);
-      case "drawers": return DRAWERS(p);
       case "sprout": return SPROUT(p, stage);
       case "compass": return COMPASS(p);
     }
   }, [kind, p, mood, stage, dots]);
   const vb = kind === "examiner" ? "0 0 240 250" : "0 0 200 200";
   const pokeCls = poke % 2 ? "poked-a" : poke ? "poked-b" : "";
-  const extra = kind === "sprout" && poke ? "m-wave" : kind === "tick" && (poke || busy) ? "m-spinfast" : kind === "compass" && busy ? "m-drawing" : kind === "drawers" && poke ? "m-gulp" : "";
+  const extra = kind === "sprout" && poke ? "m-wave" : kind === "tick" && (poke || busy) ? "m-spinfast" : kind === "compass" && busy ? "m-drawing" : "";
   return (
     <button
       type="button"
@@ -57,7 +55,7 @@ export function Mascot({
       aria-label={LABELS[kind]}
       onClick={() => {
         setPoke((n) => n + 1);
-        play(kind === "ding" ? "desk" : kind === "sprout" ? "grow" : kind === "drawers" ? "clunk" : "pop");
+        play(kind === "ding" ? "desk" : kind === "sprout" ? "grow" : "pop");
         if (!soundOn()) window.dispatchEvent(new Event("gu-sound-hint"));
         onPoke?.();
         if (kind !== "examiner") setTimeout(() => setPoke(0), 900);

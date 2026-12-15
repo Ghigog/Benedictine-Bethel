@@ -12,7 +12,7 @@ import { CourseHead } from "@/components/Pause";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
 import { parseDoc } from "@/lib/server/frontmatter";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderMarkdown, unboxCallouts } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { niceDate } from "@/lib/dates";
 import { clearJob, getJob, unlockKey } from "@/lib/server/jobs";
@@ -132,19 +132,8 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
               </summary>
               {m.lessons.length > 0 && !writing ? (
                 <div>
-                  {intro && (
-                    <div className="pad">
-                      <section className="brief-card anchor">
-                        <div className="brief-head">
-                          <span className="brief-badge" aria-hidden>✦</span>
-                          <div>
-                            <div className="kicker">Module introduction</div>
-                            <div className="brief-title">{intro.title.replace(/^Module\s+[IVXLC\d]+\s*[:.\-–—]\s*/i, "") || m.title}</div>
-                          </div>
-                        </div>
-                        {intro.md && <div className="prose brief-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(intro.md, { assetUrl: assetUrlFor }) }} />}
-                      </section>
-                    </div>
+                  {intro?.md && (
+                    <div className="pad prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(unboxCallouts(intro.md), { assetUrl: assetUrlFor }) }} />
                   )}
                   {m.lessons.map((l) => {
                     const st = lessonStage(l, events);

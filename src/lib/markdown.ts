@@ -234,3 +234,17 @@ export function lessonPages(main: string): { module: { title: string; md: string
   const kept = pages.filter((p) => p.md.trim());
   return { module, pages: kept.length ? kept : [{ title: "Lesson", md: trimPage(main.split(/\r?\n/)) }] };
 }
+
+/** The module introduction as plain text: a callout (the Cartographer's Directive) loses its title line
+ *  and its quote marks, so only its words are left. */
+export function unboxCallouts(md: string): string {
+  const out: string[] = [];
+  let inCallout = false;
+  for (const line of md.split(/\r?\n/)) {
+    if (/^>\s*\[!\w+\]/.test(line)) { inCallout = true; continue; }
+    if (inCallout && /^>/.test(line)) { out.push(line.replace(/^>\s?/, "")); continue; }
+    inCallout = false;
+    out.push(line);
+  }
+  return out.join("\n").trim();
+}

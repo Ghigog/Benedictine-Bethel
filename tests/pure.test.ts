@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lessonPages, renderMarkdown, splitExercises } from "@/lib/markdown";
+import { lessonPages, renderMarkdown, splitExercises, unboxCallouts } from "@/lib/markdown";
 import { setField, parseDoc } from "@/lib/server/frontmatter";
 import { buildPlan, PlanTask } from "@/lib/schedule";
 import { rankFor, standing, streak } from "@/lib/game";
@@ -51,6 +51,9 @@ describe("markdown", () => {
     expect(pages[1].md).toContain("still the anchor");
     expect(pages[5].md).toContain("Overnight.");
     expect(pages.some((p) => p.md.includes("Follow the water"))).toBe(false);
+  });
+  it("shows the module introduction as plain text, without the callout box or its title", () => {
+    expect(unboxCallouts("> [!quote] The Cartographer's Directive\n> Follow the water.\n>\n> Then **build**.")).toBe("Follow the water.\n\nThen **build**.");
   });
   it("keeps a lesson without sections on one page", () => {
     const { module, pages } = lessonPages("# Lesson I: Clay\n\n> [!quote] The Potter's Directive\n> Know your material.\n\nClay shrinks.");

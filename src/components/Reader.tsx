@@ -179,7 +179,7 @@ export function Reader(props: {
           )}
           {page === 0 && props.moduleIntroHref && (
             <Link href={props.moduleIntroHref} className="note" style={{ color: "inherit" }}>
-              This module's introduction and its Cartographer's Directive are in the Library, with the module.
+              This module's introduction is in the Library, with the module.
             </Link>
           )}
           <article

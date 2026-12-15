@@ -8,7 +8,7 @@ import { UnlockModule } from "@/components/UnlockModule";
 import { readingSummary, getCourse, courseProgress, readFile } from "@/lib/server/vault";
 import { moduleIntroduction, moduleLibrary } from "@/lib/server/reading";
 import { courseStanding, OPEN_COURSE_LIMIT, capstoneState, lessonStage, Stage } from "@/lib/server/plan";
-import { LayDown } from "@/components/LayDown";
+import { CourseHead } from "@/components/Pause";
 import { currentPlan } from "@/lib/server/plan";
 import { allEvents } from "@/lib/server/events";
 import { parseDoc } from "@/lib/server/frontmatter";
@@ -67,16 +67,30 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
       doodles="library"
       top={<Shelf current={course.slug} />}
     >
-      <div className="row enter">
-        <CourseCover color={course.color} icon={course.icon} size={64} />
-        <div className="grow" style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: 28 }}>{course.name}</h1>
-          <div className="lbl" style={{ fontSize: 13 }}>
-            {p.done} of {p.total} lessons passed{course.totalHours ? ` · ${course.totalHours} hours` : ""}
-            {finish ? ` · unlocked lessons done by ${niceDate(finish)}` : p.total ? " · every unlocked lesson is done" : " · unlock Module I to begin"}
+      {(() => {
+        const cover = <CourseCover color={course.color} icon={course.icon} size={64} />;
+        const words = (
+          <div className="grow" style={{ minWidth: 0 }}>
+            <h1 style={{ fontSize: 28 }}>
+              {course.name}
+              {laid && <span className="pill paused-pill">Paused</span>}
+            </h1>
+            <div className="lbl" style={{ fontSize: 13 }}>
+              {p.done} of {p.total} lessons passed{course.totalHours ? ` · ${course.totalHours} hours` : ""}
+              {laid ? " · paused: kept whole and out of the plan" : finish ? ` · unlocked lessons done by ${niceDate(finish)}` : p.total ? " · every unlocked lesson is done" : " · unlock Module I to begin"}
+            </div>
           </div>
-        </div>
-      </div>
+        );
+        return finished ? (
+          <div className="row enter">{cover}{words}</div>
+        ) : (
+          <div className="enter">
+            <CourseHead slug={course.slug} name={course.name} paused={laid} crowded={standing.open.length >= OPEN_COURSE_LIMIT} color={course.color} cover={cover}>
+              {words}
+            </CourseHead>
+          </div>
+        );
+      })()}
       <div className="panel timeline enter">
         <div className="path big" aria-label="Module progress">
           {course.modules.map((m, i) => {
@@ -210,21 +224,6 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
               </>
             )}
             {cap.state === "passed" && <Link className="btn alt" href={`/capstone/${course.slug}`}>Read the Examiner's notes</Link>}
-          </div>
-        )}
-
-        {!finished && (
-          <div className="panel pad stack enter" style={{ gap: 8 }}>
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <div className="kicker">Standing</div>
-              <span className="pill">{laid ? "Laid down" : "Open"}</span>
-            </div>
-            <p className="lbl" style={{ margin: 0 }}>
-              {laid
-                ? `This course is laid down: kept whole and out of the plan.${standing.open.length >= OPEN_COURSE_LIMIT ? ` You already have ${standing.open.length} courses open, so taking it up again will spread your hours thinner.` : ""}`
-                : "This course is open and in the plan. If you need to set it aside, lay it down: it is kept whole, leaves the plan, and can be taken up again."}
-            </p>
-            <LayDown slug={course.slug} laid={laid} />
           </div>
         )}
 

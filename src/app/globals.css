@@ -630,8 +630,6 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .pile { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 0; }
 .book { display: flex; align-items: center; gap: 12px; padding: 0 14px 0 10px; margin-left: 0; border-radius: 4px 10px 10px 4px; border: 1px solid rgba(0, 0, 0, 0.14); color: #fff; text-decoration: none; position: relative; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.1); transition: transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.2s; flex: none; }
 .book:hover { color: #fff; transform: translateX(6px); }
-.book.pick { transform: translateX(14px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.1), 0 0 0 4px var(--blue-ring), 0 0 0 5px #9bddf8; }
-.book.laid { opacity: 0.6; }
 .book:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #9bddf8; }
 .book .emblem { width: 34px; height: 34px; border-radius: 17px; border: 2px solid rgba(255, 255, 255, 0.75); display: flex; align-items: center; justify-content: center; flex: none; }
 .book-name { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); }
@@ -668,3 +666,27 @@ details.callout[open] > .callout-title::after { transform: rotate(90deg); }
 .pager .btn.alt { flex: 0 0 auto; }
 .pager .btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-theme="dark"] .pager-dots button.seen { background: rgba(47, 169, 222, 0.4); }
+
+/* ---------- pausing a course: the book over its icon ---------- */
+.course-head { cursor: pointer; }
+.cover-slot { position: relative; flex: none; display: block; }
+.book-face, .book-toggle { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(0, 0, 0, 0.12); color: #fff; cursor: pointer; opacity: 0; transform: scale(0.92); transition: opacity 0.18s, transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.book-face { inset: 0; border-radius: 14px; }
+.course-head:hover .book-face, .course-head.moving .book-face, .book-face:focus-visible { opacity: 1; transform: none; }
+.book-face:focus-visible, .book-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #9bddf8; }
+.paused-pill { margin-left: 10px; vertical-align: middle; font-size: 12px; }
+.course-head h1 { display: flex; align-items: center; flex-wrap: wrap; }
+
+/* on the shelf the spine is a link; the book is a separate button laid over the emblem */
+.shelf-item { position: relative; flex: none; transition: transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.shelf-item > .book { transform: none; }
+.shelf-item:hover { transform: translateX(6px); }
+.shelf-item.pick { transform: translateX(14px); }
+.shelf-item.pick > .book { box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.1), 0 0 0 4px var(--blue-ring), 0 0 0 5px #9bddf8; }
+.shelf-item.paused > .book { opacity: 0.6; }
+.book-toggle { left: 9px; top: 50%; width: 38px; height: 38px; margin-top: -19px; border-radius: 19px; border: 2px solid rgba(255, 255, 255, 0.85); filter: brightness(0.92); }
+.shelf-item:hover .book-toggle, .book-toggle.on, .book-toggle:focus-visible { opacity: 1; transform: none; }
+.shelf-item.paused .book-toggle { filter: brightness(0.92) saturate(0.7); }
+.book-toggle:hover { filter: brightness(1.02); }
+.pause-btn { display: inline-flex; align-items: center; gap: 6px; }
+@media (hover: none) { .book-toggle { opacity: 1; transform: none; } }

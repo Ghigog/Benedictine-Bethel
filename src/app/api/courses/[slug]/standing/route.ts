@@ -3,7 +3,7 @@ import { getCourse } from "@/lib/server/vault";
 import { fail, guard } from "@/lib/server/http";
 
 /* POST /api/courses/<slug>/standing { laid: boolean }
-   Lay a course down (kept whole, out of the plan) or take it up again. Nothing is deleted. */
+   Pause a course (kept whole, out of the plan) or reopen it. Stored as `laidDown`, its old name. Nothing is deleted. */
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const course = getCourse((await params).slug);
   if (!course) return fail("Course not found.", 404);

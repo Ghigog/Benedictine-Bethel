@@ -8,10 +8,29 @@ is the Grand Challenge itself: the earlier lessons build toward it and the last 
 
 **Pass 2, one lesson file at a time.** Write the complete Markdown of the named lesson's file, exactly as the original
 prompt and the Lesson Template describe, and in the shape and richness of the example lesson from the Civilization
-course: `## Scholar's Library` first, then `---`, then the lesson heading and its numbered sections (Theoretical Anchor,
-Practical Logic, a step-by-step Lab Protocol, KPI, Temporal Weight, Deep Work Block, Recovery
-Period). In the Theoretical Anchor, use a formula only where the field truly uses one, and explain it in plain words; the
+course: the lesson heading and its numbered sections (Theoretical Anchor, Practical Logic, a step-by-step Lab Protocol,
+KPI, Temporal Weight, Deep Work Block, Recovery Period). In the Theoretical Anchor, use a formula only where the field truly uses one, and explain it in plain words; the
 example's "equation" is a figure of speech, not a model to copy. The first lesson opens with the module heading and a `> [!quote] The Cartographer's Directive`. The last lesson
 is the Grand Challenge: its Lab Protocol is the Challenge the syllabus sets for this module, done in full, and its KPI is
-the Challenge met. It ends with `## The Synaptic Bridge` and `## The Scholar's Friction`. Use Obsidian callouts where they help the reader.
+the Challenge met. It ends with `## The Synaptic Bridge` and `## The Scholar's Friction`.
+
+**Point, Evidence, Explain.** Write the Theoretical Anchor, the Practical Logic and the Lab Protocol (and, in the last
+lesson, the Synaptic Bridge and the Scholar's Friction) as Point, Evidence, Explain, in that order, labelled in bold:
+
+- **Point.** The one claim this section makes, in a sentence or two.
+- **Evidence.** What shows the point is true. Where a book (from the syllabus or another authoritative source) supports it, the evidence is a
+  short excerpt from that book, placed right here beside the point it supports and not gathered anywhere else: a
+  `> [!quote] Author, *Title*` callout (for example Herodotus, *The Histories*, beside a point about water). Quote only
+  words you are sure the book contains, and keep a quote to a sentence or two; if you are not sure of the exact words,
+  put in the same callout what the book reports, in your own words and without quotation marks. Where no book fits, the evidence is
+  a fact, a figure, a worked case or an observation. In the Lab Protocol the evidence is the numbered steps the student
+  carries out, plus an excerpt where one fits.
+- **Explain.** How the evidence proves the point, and what it means for the student's hands or for the Grand Challenge.
+
+**No Scholar's Library section.** This replaces the original prompt's and the template's `## Scholar's Library`: do
+not write one, at the top, the end or anywhere else. The books live only inside the lesson's argument, as the evidence
+for its points. Cite every book you draw on in a `> [!quote] Author, *Title*` callout (the app reads these callouts to
+list the lesson's books for the student's reading), and use each where it does real work for a point, not as decoration.
+
+Use Obsidian callouts where they help the reader.
 No YAML frontmatter (the app adds it) and no exercise (EXERCITIUM appends Exercise I next). Return only the Markdown.

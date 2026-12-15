@@ -198,4 +198,10 @@ describe("scholar's library", () => {
     expect(scholarsLibrary("## Scholar's Library\n\n- **A** by B\n- **C** by D\n\t- *Why.*\n\n## Protocol\n\n- step")).toEqual([{ book: "**A** by B", utility: "" }, { book: "**C** by D", utility: "Why." }]);
     expect(scholarsLibrary("# No library here")).toEqual([]);
   });
+  it("finds the books a newer lesson quotes as evidence, with no Scholar's Library section", async () => {
+    const { scholarsLibrary } = await import("@/lib/server/reading");
+    const md = "# Lesson I\n\n> [!quote] The Cartographer's Directive\n> Follow the water.\n\n### 1. The Theoretical Anchor\n**Point.** Water rules.\n\n**Evidence.**\n> [!quote] Herodotus, *The Histories*\n> Egypt is the gift of the river.\n\n### 2. The Practical Logic\n> [!quote] Herodotus, *The Histories*\n> Again.\n\n> [!quote]- Jared Diamond, _Guns, Germs, and Steel_\n> Grass.";
+    expect(scholarsLibrary(md)).toEqual([{ book: "**The Histories** by Herodotus", utility: "" }, { book: "**Guns, Germs, and Steel** by Jared Diamond", utility: "" }]);
+    expect(scholarsLibrary(md + "\n\n---\n\n# Exercise I - Flood\n> [!quote] Pliny, *Natural History*\n> x")).toHaveLength(2);
+  });
 });

@@ -72,7 +72,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
             <div className="note stack" style={{ gap: 6 }}>
               <b>Read first, if you can.</b>
               <span>
-                This lesson draws on the books in its Scholar's Library and on the module's reading. These are not marked read yet: go and read them now, then come back to the lesson. If you cannot get hold of a source, set it aside in the Reading Room and carry on.
+                This lesson draws on the books it quotes and on the module's reading. These are not marked read yet: go and read them now, then come back to the lesson. If you cannot get hold of a source, set it aside in the Reading Room and carry on.
               </span>
               <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {readingList.map((x) => (

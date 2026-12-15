@@ -10,12 +10,13 @@ import { Course, fileExists, getCourse, Lesson, Module, readFile, Reference, set
    it at the module's Grand Challenge. No book has to be uploaded, and a source you cannot get
    hold of can be set aside. */
 
-/** One book from a lesson's `## Scholar's Library`, as PROTOCOLUS writes it: title and author, then its utility in italics. */
+/** One book from a lesson's `## Scholar's Library`, as PROTOCOLUS writes it: title and author, then its utility in italics.
+ *  Older lessons have the list at the top; newer ones quote the books beside the points they support and list them at the end. */
 export type LibraryBook = { book: string; utility: string };
 
 /** The books a lesson's Scholar's Library names. The lesson file is read, never changed. */
 export function scholarsLibrary(md: string): LibraryBook[] {
-  const sec = md.match(/^##\s+Scholar[’']s Library\s*$([\s\S]*?)(?=^---\s*$|^#{1,2}\s)/m);
+  const sec = md.match(/^##\s+Scholar[’']s Library\s*$([\s\S]*?)(?=^---\s*$|^#{1,2}\s|(?![\s\S]))/m);
   if (!sec) return [];
   const out: LibraryBook[] = [];
   for (const line of sec[1].split(/\r?\n/)) {

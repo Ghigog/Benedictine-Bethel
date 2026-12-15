@@ -149,7 +149,7 @@ async function writeModule(slug: string, moduleNumber: number, onEvent: (e: Unlo
     ...sources,
     { type: "text" as const, text: `<grand_syllabus>\n${syllabus}\n</grand_syllabus>` },
     ...(remember ? [{ type: "text" as const, text: recordBlock(memory) }] : []),
-    { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its shape, depth and richness, not its content">\n${ex.main}\n</example_lesson>` },
+    { type: "text" as const, text: `<example_lesson note="a finished lesson from the Civilization course; match its depth and richness, not its content. It was written before two changes, so follow the instructions over it where they differ: its Scholar's Library sits at the top as a list on its own, and its sections are not yet written as Point, Evidence, Explain">\n${ex.main}\n</example_lesson>` },
   ];
   let chars = 0;
   const tick = (n: number) => onEvent({ type: "progress", chars: (chars += n) });

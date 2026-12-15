@@ -50,25 +50,45 @@ describe("unlocking a module", () => {
     expect(calls[3].sys).toContain("Senior Research Fellow");
   });
 
-  it("rewrites a module, keeping the old lessons aside", async () => {
-    const { unlockModule } = await import("@/lib/server/generate");
-    await unlockModule("weaving", 1, () => {}, true);
-    const dir = fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving"));
-    expect(dir.some((d) => /^Module I \(replaced /.test(d))).toBe(true);
-    expect(dir).toContain("Module I");
-  });
-
   it("keeps a half-written module out of the course map until every lesson is written", async () => {
     const { unlockModule } = await import("@/lib/server/generate");
     const { getCourse } = await import("@/lib/server/vault");
+    const root = path.join(tmp, "vault/03_Courses/Weaving");
+    fs.renameSync(path.join(root, "Module I"), path.join(tmp, "module-i-kept"));
     const seen: number[] = [];
     await unlockModule("weaving", 1, (e) => {
       if (e.type === "stage" && e.label.startsWith("Writing Lesson 2")) seen.push(getCourse("weaving")!.modules[0].lessons.length);
-    }, true);
+    });
     expect(seen).toEqual([0]);
     expect(getCourse("weaving")!.modules[0].lessons).toHaveLength(2);
-    expect(fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving")).some((d) => d.endsWith("(writing)"))).toBe(false);
+    expect(fs.readdirSync(root).some((d) => d.endsWith("(writing)"))).toBe(false);
   });
+
+  it("never writes a module that already has lessons", async () => {
+    const { unlockModule } = await import("@/lib/server/generate");
+    const { getCourse } = await import("@/lib/server/vault");
+    const before = getCourse("weaving")!.modules[0].lessons.map((l) => l.path);
+    await expect(unlockModule("weaving", 1)).rejects.toThrow(/already has lessons/);
+    expect(getCourse("weaving")!.modules[0].lessons.map((l) => l.path)).toEqual(before);
+    expect(fs.readdirSync(path.join(tmp, "vault/03_Courses/Weaving")).some((d) => d.includes("(replaced"))).toBe(false);
+  });
+
+  it("puts set-aside lessons back when a rewrite was cut off part way, and never undoes a finished one", async () => {
+    const { restoreSetAside } = await import("@/lib/server/generate");
+    const { getCourse } = await import("@/lib/server/vault");
+    const root = path.join(tmp, "vault/03_Courses/Weaving");
+    const before = getCourse("weaving")!.modules[0].lessons.map((l) => l.title);
+    // a finished rewrite: Module I is there, so nothing moves
+    expect(restoreSetAside("weaving", 1)).toBe(false);
+    // the server stopped mid-rewrite: the module was set aside (twice in one second) and nothing came back
+    fs.renameSync(path.join(root, "Module I"), path.join(root, "Module I (replaced 2099-01-01 000000 2)"));
+    fs.mkdirSync(path.join(root, "Module I (writing)"));
+    expect(getCourse("weaving")!.modules[0].lessons).toHaveLength(0);
+    expect(restoreSetAside("weaving", 1)).toBe(true);
+    expect(getCourse("weaving")!.modules[0].lessons.map((l) => l.title)).toEqual(before);
+    fs.rmSync(path.join(root, "Module I (writing)"), { recursive: true });
+  });
+
 });
 
 describe("background jobs", () => {

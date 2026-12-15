@@ -15,7 +15,8 @@ import { parseDoc } from "@/lib/server/frontmatter";
 import { renderMarkdown } from "@/lib/markdown";
 import { assetUrlFor } from "@/lib/server/assets";
 import { niceDate } from "@/lib/dates";
-import { getJob, unlockKey } from "@/lib/server/jobs";
+import { clearJob, getJob, unlockKey } from "@/lib/server/jobs";
+import { restoreSetAside } from "@/lib/server/generate";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +30,14 @@ const STAGE: Record<Stage, { label: string; cls: string }> = {
 export default async function CoursePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ unlock?: string }> }) {
   const { slug } = await params;
   const { unlock } = await searchParams;
-  const course = getCourse(slug);
+  let course = getCourse(slug);
   if (!course) notFound();
+  // an old rewrite that never finished (the server stopped part way) leaves the old lessons set aside: put them back
+  const restored = course.modules.filter((m) => !m.lessons.length && getJob(unlockKey(slug, m.number))?.status !== "running" && restoreSetAside(slug, m.number));
+  if (restored.length) {
+    for (const m of restored) clearJob(unlockKey(slug, m.number));
+    course = getCourse(slug)!;
+  }
   const events = allEvents();
   const p = courseProgress(course);
   const plan = currentPlan();
@@ -150,12 +157,6 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
                       </span>
                       <span className="pill">Lectio</span>
                     </Link>
-                  )}
-                  {hasKey && !m.lessons.some((l) => l.completed) && (
-                    <div className="pad stack" style={{ gap: 6 }}>
-                      <p className="lbl" style={{ margin: 0 }}>Not happy with these lessons? Claude can write them again from the original prompts. The old ones are kept in a separate folder.</p>
-                      <UnlockModule slug={course.slug} module={m.number} numeral={m.numeral} hasKey redo job={shown} />
-                    </div>
                   )}
                 </div>
               ) : (

@@ -98,23 +98,43 @@ const PLAN_SCHEMA = {
 
 export type UnlockEvent = { type: "stage"; label: string; step: number; steps: number } | { type: "progress"; chars: number };
 
+/** The app used to offer "Rewrite", which first set the module's lessons aside in "Module II (replaced …)". If one never
+ *  finished (Claude failed, or the server stopped part way), the module was left with no folder at all. Put the newest set-aside lessons back,
+ *  so the student's lessons and the progress attached to them return. A finished rewrite always leaves a module
+ *  folder, so this never undoes one. Returns true if it put lessons back. */
+export function restoreSetAside(slug: string, moduleNumber: number): boolean {
+  const course = getCourse(slug);
+  const mod = course?.modules.find((m) => m.number === moduleNumber);
+  if (!course || !mod || mod.dir || mod.lessons.length) return false;
+  const names = [`Module ${mod.numeral}`, `Module ${mod.number}`];
+  const aside = listDir(course.dir)
+    .filter((f) => names.some((n) => f.startsWith(`${n} (replaced `)))
+    .map((f) => f.replace(/\)$/, ""))
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+    .map((f) => `${f})`)
+    .pop();
+  if (!aside) return false;
+  const back = `${course.dir}/${aside.replace(/ \(replaced .*\)$/, "")}`;
+  if (fileExists(back)) return false;
+  renamePath(`${course.dir}/${aside}`, back);
+  return true;
+}
+
 /** PROTOCOLUS then EXERCITIUM, as in the vault: plan the Lesson Map, write each lesson file in full,
  *  then append Exercise I to each lesson. */
-export async function unlockModule(slug: string, moduleNumber: number, onEvent: (e: UnlockEvent) => void = () => {}, redo = false): Promise<string[]> {
-  let course = getCourse(slug);
+export async function unlockModule(slug: string, moduleNumber: number, onEvent: (e: UnlockEvent) => void = () => {}): Promise<string[]> {
+  const course = getCourse(slug);
   if (!course) throw new Error("Course not found.");
-  let mod = course.modules.find((m) => m.number === moduleNumber);
+  const mod = course.modules.find((m) => m.number === moduleNumber);
   if (!mod) throw new Error("Module not found in the syllabus.");
-  if (mod.lessons.length && redo && mod.dir) {
-    // keep the old lessons, out of the way: a folder the course map doesn't read
-    if (mod.lessons.some((l) => l.completed)) throw new Error("You've completed lessons in this module, so it can't be rewritten.");
-    const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, "");
-    let aside = `${mod.dir} (replaced ${stamp})`;
-    for (let k = 2; fileExists(aside); k++) aside = `${mod.dir} (replaced ${stamp} ${k})`;
-    renamePath(mod.dir, aside);
-    course = getCourse(slug)!;
-    mod = course.modules.find((m) => m.number === moduleNumber)!;
-  }
+  // a module that has lessons is never written again: they and the progress on them are the student's
+  if (mod.lessons.length) throw new Error("This module already has lessons.");
+  return writeModule(slug, moduleNumber, onEvent);
+}
+
+async function writeModule(slug: string, moduleNumber: number, onEvent: (e: UnlockEvent) => void): Promise<string[]> {
+  const course = getCourse(slug)!;
+  const mod = course.modules.find((m) => m.number === moduleNumber)!;
   if (mod.lessons.length) throw new Error("This module already has lessons.");
   const syllabus = course.syllabusPath ? readFile(course.syllabusPath) : "";
   const ex = exampleLesson();

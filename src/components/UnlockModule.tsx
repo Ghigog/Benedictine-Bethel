@@ -12,7 +12,7 @@ import { Mascot } from "./Mascot";
  * Unlocking runs on the server once started. Leaving the page only stops watching it; coming back
  * (with `job` from the page) picks the progress up where it is, or shows how it ended.
  */
-export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo = false, job = null }: { slug: string; module: number; numeral: string; hasKey: boolean; auto?: boolean; redo?: boolean; job?: JobState | null }) {
+export function UnlockModule({ slug, module, numeral, hasKey, auto = false, job = null }: { slug: string; module: number; numeral: string; hasKey: boolean; auto?: boolean; job?: JobState | null }) {
   const router = useRouter();
   const running = job?.status === "running";
   const [busy, setBusy] = useState(running);
@@ -33,7 +33,7 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
       const url = `/api/courses/${slug}/unlock`;
       const r = await streamPost(
         start ? url : `${url}?module=${module}`,
-        start ? { module, redo } : null,
+        start ? { module } : null,
         (e) => {
           if (e.type === "snapshot") {
             stageStart.current = Number(e.stageChars) || 0;
@@ -103,11 +103,7 @@ export function UnlockModule({ slug, module, numeral, hasKey, auto = false, redo
           </div>
         </div>
       ) : (
-        redo ? (
-          <button className="btn small alt" style={{ alignSelf: "flex-start" }} onClick={go}>Rewrite Module {numeral}</button>
-        ) : (
-          <button className={`btn ${auto && !err ? "ding-go" : ""}`} onClick={go}>{err ? "Try again" : `Unlock Module ${numeral}`}</button>
-        )
+        <button className={`btn ${auto && !err ? "ding-go" : ""}`} onClick={go}>{err ? "Try again" : `Unlock Module ${numeral}`}</button>
       )}
       {err && <div className="note err"><b>Module {numeral} wasn't finished.</b> {err}</div>}
     </div>

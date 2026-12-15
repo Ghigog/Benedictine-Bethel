@@ -6,7 +6,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { play } from "@/lib/client/sound";
 import { UnlockModule } from "./UnlockModule";
 import { ClaudeGate } from "./SettingsPanels";
-import { LayDown } from "./LayDown";
+import { PauseButton } from "./Pause";
 
 type Depths = Record<string, { label: string; modules: string; hint: string }>;
 type Made = { slug: string; name: string; modules: { number: number; numeral: string; title: string; subtitle: string }[]; totalHours: number | null };
@@ -75,7 +75,7 @@ export function Drafting({ depths, weeklyHours, hasKey, open = [], limit = 2 }: 
           {crowded && (
             <div className="note stack" style={{ gap: 8 }}>
               <div>
-                <b>You have {open.length} courses open.</b> The Rule asks for stability: stay with what you began. Finish one or lay one down before starting another. A course laid down is kept whole and can be taken up again.
+                <b>You have {open.length} courses open.</b> The Rule asks for stability: stay with what you began. Finish one or pause one before starting another. A paused course is kept whole and can be reopened.
               </div>
               {open.map((c) => (
                 <div key={c.slug} className="row" style={{ gap: 8 }}>
@@ -84,7 +84,7 @@ export function Drafting({ depths, weeklyHours, hasKey, open = [], limit = 2 }: 
                     <b>{c.name}</b>
                     <span className="lbl" style={{ display: "block" }}>{c.done} of {c.total} lessons passed · {c.modules} modules</span>
                   </span>
-                  <LayDown slug={c.slug} laid={false} small />
+                  <PauseButton slug={c.slug} name={c.name} />
                 </div>
               ))}
               <label className="row lbl" style={{ gap: 8, cursor: "pointer" }}>

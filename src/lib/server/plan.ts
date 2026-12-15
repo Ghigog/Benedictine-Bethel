@@ -57,7 +57,7 @@ export function courseFinished(c: Course, events: GameEvent[]): boolean {
   return c.capstone ? capstoneState(c, events).state === "passed" : modulesComplete(c);
 }
 
-/** Where each course stands: open (in the plan), laid down (kept whole, out of the plan) or finished. */
+/** Where each course stands: open (in the plan), paused (kept whole, out of the plan; stored as laidDown) or finished. */
 export function courseStanding(courses = listCourses(), events = allEvents()): { open: Course[]; laid: Course[]; finished: Course[] } {
   const down = new Set(getSettings().laidDown);
   const out = { open: [] as Course[], laid: [] as Course[], finished: [] as Course[] };
@@ -65,7 +65,7 @@ export function courseStanding(courses = listCourses(), events = allEvents()): {
   return out;
 }
 
-/** The courses the plan draws from, in rotation order: everything not laid down. */
+/** The courses the plan draws from, in rotation order: everything not paused. */
 export function orderedCourses(courses = listCourses()): Course[] {
   const s = getSettings();
   courses = courses.filter((c) => !s.laidDown.includes(c.name));

@@ -6,7 +6,7 @@ export type Settings = {
   model: string; // "" = same as Claude Code (API mode falls back to Opus)
   provider: "cli" | "api";
   activeCourses: string[]; // course folder names, in rotation order; empty = all
-  laidDown: string[]; // course folder names set aside: kept whole, out of the plan, resumable
+  laidDown: string[]; // paused courses (folder names; the old name is kept so saved settings still load): kept whole, out of the plan, resumable
   name: string;
   onboarded: boolean;
 };

@@ -1,0 +1,34 @@
+name: Update courses to the new lesson rules (one-off)
+
+# Run once by hand: Actions > Update courses to the new lesson rules > Run workflow. On the server it backs up
+# Bethel's data to /opt/bethel/backups, then rewrites every course's lessons that aren't passed yet to the current
+# lesson rules (deploy/update-courses.sh). The log shows counts only; the full report stays on the server in
+# DATA_DIR/lesson-update-report.json. Uses the same secrets as Deploy to Lightsail.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 345
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: Back up and update
+        run: |
+          SSH="ssh -i ~/.ssh/deploy -o BatchMode=yes -o ServerAliveInterval=30 $DEPLOY_USER@$DEPLOY_HOST"
+          scp -i ~/.ssh/deploy -o BatchMode=yes deploy/update-courses.sh "$DEPLOY_USER@$DEPLOY_HOST:/tmp/"
+          $SSH "bash /tmp/update-courses.sh; s=\$?; rm -f /tmp/update-courses.sh; exit \$s"

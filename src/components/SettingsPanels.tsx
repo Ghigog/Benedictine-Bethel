@@ -57,7 +57,7 @@ export function ClaudeSetup({ status, hint, fromEnv, onDone }: { status: boolean
         <li>
           Open the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" style={{ color: "var(--blue)", fontWeight: 700 }}>Claude Console</a> and sign in. It's separate from your claude.ai account, and API use is billed there.
         </li>
-        <li>Choose <b>Create Key</b>, name it "Benedictine Bethel", and copy it.</li>
+        <li>Choose <b>Create Key</b>, name it "Bethel", and copy it.</li>
         <li>Paste it here. I test it with a tiny request, then store it on your own server. It's never shown again.</li>
       </ol>
       <div className="row">

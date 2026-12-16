@@ -1,4 +1,4 @@
-// Benedictine Bethel desktop: one window onto the hosted app.
+// Bethel desktop: one window onto the hosted app.
 // Your data lives on the server; this app keeps only your sign-in cookie.
 const { app, BrowserWindow, shell, Menu } = require("electron");
 const fs = require("node:fs");
@@ -30,7 +30,7 @@ function createWindow() {
     ...loadBounds(),
     minWidth: 380,
     minHeight: 560,
-    title: "Benedictine Bethel",
+    title: "Bethel",
     backgroundColor: "#f4f6f7",
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: true },

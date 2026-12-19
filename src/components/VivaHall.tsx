@@ -310,7 +310,7 @@ export function VivaHall({ lesson, stage, open, past, hasKey, restNote = null, c
               {viva.verdict === "Re-examine" && <div className="note">{capstone ? "Back to the bench: take the Capstone further with the blind spot in mind, then defend it again. Nothing lost." : "Back to the bench: redo the exercise with the blind spot in mind, then defend it again. Nothing lost."}</div>}
               {capstone && viva.verdict && viva.verdict !== "Re-examine" && <div className="note warm"><b>The course is complete.</b> You finished the work and defended it.</div>}
               <div className="row2">
-                <Link className="btn" href="/">Back to the desk</Link>
+                <Link className="btn" href="/">Back to Study</Link>
                 <Link className="btn alt" href={capstone ? capstone.back : `/lesson/${lesson.id}`}>{capstone ? "Course" : "Lesson"}</Link>
               </div>
             </div>

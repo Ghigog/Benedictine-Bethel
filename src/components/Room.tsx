@@ -50,6 +50,7 @@ export function Room({
   blueprint = false,
   wide = true,
   roomy = false,
+  quiet = false,
 }: {
   name: string;
   doodles?: string;
@@ -59,12 +60,14 @@ export function Room({
   wide?: boolean;
   /** a wider column, for rooms where the student writes at length */
   roomy?: boolean;
+  /** leave the room's name off the status screen (it stays as the section's label) */
+  quiet?: boolean;
 }) {
   return (
     <section className="room" aria-label={name}>
       <div className={`top ${blueprint ? "blueprint" : ""}`}>
         <Doodles set={doodles} />
-        <div className="room-name">{name}</div>
+        {!quiet && <div className="room-name">{name}</div>}
         {top}
       </div>
       <div className="hinge" aria-hidden="true" />

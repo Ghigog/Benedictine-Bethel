@@ -6,16 +6,14 @@ Bethel keeps no books. The books on a course's reading list are the student's ow
 
 ## What's in it
 
-Six campus rooms, each with a resident:
+Five campus rooms, each with a resident. Only two sit in the menu, Study and Library; the others open from them:
 
 | Room | Resident | What it does |
 |---|---|---|
-| Porter's Desk (`/`) | Ding the bell | Today's letter, study stamps, your rank |
+| Study (`/`) | Sprout | This week's sessions, your stats, rank and seals, a calendar where you set your study days and the time of day you study, and your courses. The old Porter's Desk, Observatory and Study in one screen (`/study` and `/week` lead here) |
 | Library (`/library`) | Wormsley the bookworm | Course shelf, modules, lessons, unlock the next module |
 | Reading Room (`/lesson/...`) | | Lesson one section to a page (tap Next, or swipe), exercises, write a new exercise, mark progress. The module's introduction and Cartographer's Directive, written into its first lesson, show with the module in the Library instead |
 | Examination Hall (`/viva/...`, `/capstone/...`) | The Examiner | Typed Viva Voce: critique, 3 stress tests, a Socratic probe, timing audit, verdict. Also the Capstone Defence |
-| Observatory (`/week`) | Tick the clock | The plan, study days and hours, write deadlines into lessons |
-| Study (`/study`) | Sprout | Rank, streak plant, seal cabinet, stats |
 | Drafting Table (`/new`) | Compass | Draft a new course from what you want to learn, built on any books or material you name |
 
 The vault's prompt pipeline (`02_Prompts`) lives in `prompts/` as app-ready versions (ARCHITECTUS, PROTOCOLUS, EXERCITIUM, VIVA VOCE, plus the shared tutor voice). HORARIUM is replaced by a deterministic scheduler that always plans from today, so nothing is ever overdue.
@@ -53,7 +51,7 @@ The app expects two courses open at a time. With two already open, the Drafting 
 
 - **Blind spots carry forward.** Each Viva Voce is shown the blind spots still open from earlier Vivas in the course, read from the notes in the vault, and tests them where the lesson touches one. When a later Viva shows one resolved, the note says so and the Conversion seal is given.
 - **Timing audits are used.** The Examiner estimates your real time against the estimate. The next module's lessons are written with your pace and your open blind spots in front of PROTOCOLUS, as VIVA VOCE asks.
-- **Recovery Periods are kept.** The plan reads each lesson's Recovery Period and does not start the next lesson in that course until it has passed; the hours go to your other courses, and rest days show in the Observatory. A Viva waits for the night after its exercise. Both are advice in the rooms themselves: the door is never locked.
+- **Recovery Periods are kept.** The plan reads each lesson's Recovery Period and does not start the next lesson in that course until it has passed; the hours go to your other courses, and rest days show under This week on the Study screen. A Viva waits for the night after its exercise. Both are advice in the rooms themselves: the door is never locked.
 
 Everything Claude writes is stored as Markdown in the same shape as an Obsidian study vault, so an export opens cleanly in Obsidian.
 

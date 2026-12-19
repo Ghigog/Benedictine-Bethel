@@ -3,6 +3,8 @@ import { getDb } from "./db";
 export type Settings = {
   studyDays: number[]; // 0 = Sunday
   weeklyHours: number;
+  /** When a study day's session starts, in minutes after midnight. Only shown on the Study calendar; the plan counts days, not hours of the day. */
+  studyStart: number;
   model: string; // "" = same as Claude Code (API mode falls back to Opus)
   provider: "cli" | "api";
   activeCourses: string[]; // course folder names, in rotation order; empty = all
@@ -21,6 +23,7 @@ export const MODELS = [
 const DEFAULTS: Settings = {
   studyDays: [1, 3, 6],
   weeklyHours: 4,
+  studyStart: 16 * 60,
   model: "",
   provider: "api",
   activeCourses: [],

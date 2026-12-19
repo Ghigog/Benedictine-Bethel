@@ -8,7 +8,7 @@ import "./globals.css";
 import { Shell } from "@/components/Shell";
 
 export const metadata: Metadata = {
-  title: "Benedictine Bethel",
+  title: "Bethel",
   description: "Your own university: lessons, exercises and a Viva Voce, built from your files.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Bethel", statusBarStyle: "default" },

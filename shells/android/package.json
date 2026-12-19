@@ -1,8 +1,8 @@
 {
-  "name": "benedictine-bethel-android",
+  "name": "bethel-android",
   "version": "0.1.0",
   "private": true,
-  "description": "Android shell for Benedictine Bethel: opens the hosted app.",
+  "description": "Android shell for Bethel: opens the hosted app.",
   "scripts": {
     "configure": "node configure.mjs",
     "icons": "capacitor-assets generate --android --iconBackgroundColor '#f4f6f7' --splashBackgroundColor '#f4f6f7'"

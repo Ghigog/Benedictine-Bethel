@@ -1,9 +1,9 @@
 {
-  "name": "benedictine-bethel-desktop",
-  "productName": "Benedictine Bethel",
+  "name": "bethel-desktop",
+  "productName": "Bethel",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop shell for Benedictine Bethel: opens the hosted app in its own window.",
+  "description": "Desktop shell for Bethel: opens the hosted app in its own window.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "app.benedictinebethel.desktop",
-    "productName": "Benedictine Bethel",
+    "productName": "Bethel",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "offline.html", "shell.config.json"],
     "mac": {

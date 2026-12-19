@@ -1,4 +1,4 @@
-# Benedictine Bethel
+# Bethel
 
 A study app for a self-directed university. Say at the Drafting Table what you want to learn, and name any books or material you want it built on, and Claude drafts the course and its reading list, and work through each lesson, exercise and Viva Voce with Claude. Everything is kept as plain Markdown, and you can export it whenever you like.
 
@@ -101,7 +101,9 @@ Both open https://bethel.52.200.209.60.sslip.io (set in `shells/shell.config.jso
 
 For an APK that can update in place, add an `ANDROID_KEYSTORE_B64` secret (base64 of a keystore with alias `bethel`) and `ANDROID_KEYSTORE_PASSWORD`. Without them the workflow builds a debug APK, which needs uninstalling before each update.
 
-The Mac app is unsigned. The first time, open it with right-click > Open, or run `xattr -cr "/Applications/Benedictine Bethel.app"`.
+The app IDs (`app.benedictinebethel.desktop`, `app.benedictinebethel`) keep the app's old name on purpose: changing them would make phones and computers treat Bethel as a different app, installed beside the old one, with an Android update refusing to install over it.
+
+The Mac app is unsigned. The first time, open it with right-click > Open, or run `xattr -cr "/Applications/Bethel.app"`.
 
 ## Deploying
 

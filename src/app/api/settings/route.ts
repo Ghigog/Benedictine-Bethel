@@ -6,6 +6,7 @@ export async function POST(req: Request) {
   const patch: Partial<Settings> = {};
   if (Array.isArray(b.studyDays)) patch.studyDays = [...new Set(b.studyDays.map(Number).filter((d) => d >= 0 && d <= 6))].sort();
   if (b.weeklyHours != null) patch.weeklyHours = Math.min(40, Math.max(0.5, Number(b.weeklyHours) || 4));
+  if (b.studyStart != null && Number.isFinite(Number(b.studyStart))) patch.studyStart = Math.min(1435, Math.max(0, Math.round(Number(b.studyStart) / 5) * 5));
   if (typeof b.model === "string" && MODELS.some((m) => m.id === b.model)) patch.model = b.model;
   if (b.provider === "cli" || b.provider === "api") patch.provider = b.provider;
   if (Array.isArray(b.activeCourses)) patch.activeCourses = b.activeCourses.map(String);

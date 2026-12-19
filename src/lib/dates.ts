@@ -35,3 +35,17 @@ export function niceDate(s: string): string {
   const d = parseYmd(s);
   return `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
+
+/** "4:00 – 5:20 pm", or "11:30 am – 12:50 pm" when the session crosses noon. */
+export function studySpan(start: number, dur: number): string {
+  const end = (start + dur) % (24 * 60);
+  const a = clock(start);
+  const b = clock(end);
+  return a.half === b.half ? `${a.t} – ${b.t} ${b.half}` : `${a.t} ${a.half} – ${b.t} ${b.half}`;
+}
+
+function clock(m: number) {
+  const h = Math.floor(m / 60) % 24;
+  const mm = m % 60;
+  return { t: `${h % 12 || 12}:${String(mm).padStart(2, "0")}`, half: h < 12 ? "am" : "pm" };
+}

@@ -3,7 +3,7 @@ import { lessonPages, renderMarkdown, splitExercises, unboxCallouts } from "@/li
 import { setField, parseDoc } from "@/lib/server/frontmatter";
 import { buildPlan, PlanTask } from "@/lib/schedule";
 import { rankFor, standing, streak } from "@/lib/game";
-import { addDays, weekday } from "@/lib/dates";
+import { addDays, studySpan, weekday } from "@/lib/dates";
 import { parseSyllabus, capstoneTitle } from "@/lib/server/vault";
 
 describe("markdown", () => {
@@ -240,5 +240,13 @@ describe("lectio book list", () => {
       ["The Code of Hammurabi", ""],
       ["The Plague Prayers of Muršili II", ""],
     ]);
+  });
+});
+
+describe("study time", () => {
+  it("shows the study window on the Study calendar", () => {
+    expect(studySpan(16 * 60, 80)).toBe("4:00 – 5:20 pm");
+    expect(studySpan(11 * 60 + 30, 80)).toBe("11:30 am – 12:50 pm");
+    expect(studySpan(23 * 60 + 30, 60)).toBe("11:30 pm – 12:30 am");
   });
 });

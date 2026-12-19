@@ -1,6 +1,6 @@
 import { Room } from "@/components/Room";
 import { Crest } from "@/components/Shell";
-import { Rhythm } from "@/components/Rhythm";
+import { Rhythm, RedrawButton } from "@/components/Rhythm";
 import { Appearance, ClaudeConnect, ModelPick, NameField, SignOut } from "@/components/SettingsPanels";
 import { getSettings, MODELS } from "@/lib/server/settings";
 import { connectProps } from "@/lib/server/connect";
@@ -31,6 +31,7 @@ export default function SettingsPage() {
       </Section>
       <Section id="rhythm" title="Study rhythm">
         <Rhythm studyDays={s.studyDays} weeklyHours={s.weeklyHours} />
+        <RedrawButton />
       </Section>
       <Section id="you" title="You">
         <NameField value={s.name} />
